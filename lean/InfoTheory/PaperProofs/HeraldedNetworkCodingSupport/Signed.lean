@@ -78,7 +78,7 @@ theorem exists_weights (ρ : F) (hρ : ρ ≠ 0) (K : ℕ)
   simp only [e]
   by_cases hk0 : k = 0
   · subst hk0
-    have : (⟨j, hjn⟩ : Fin n) = ⟨K, by omega⟩ := Fin.ext (by omega)
+    have : (⟨j, hjn⟩ : Fin n) = ⟨K, by omega⟩ := Fin.ext (by dsimp [j]; omega)
     rw [this]; simp
   · rw [if_neg hk0, Pi.single_apply, if_neg]
     intro h
@@ -193,8 +193,7 @@ theorem core (m L : ℕ) (hm : 3 ≤ m) (G : Finset ℕ) (hG : ∀ x ∈ G, x �
   classical
   have hm0 : 0 < m := by omega
   set j0 : Fin m := ⟨0, hm0⟩ with hj0
-  set K := (m - 1) * L with hK
-  have hprod : ∀ (τ : Fin (2 * K + 1)) (σ : Fin (2 * K + L + 1)),
+  have hprod : ∀ (τ : Fin (2 * ((m - 1) * L) + 1)) (σ : Fin (2 * ((m - 1) * L) + L + 1)),
       (∏ j : Fin m,
         ((if (τ : ℤ) + pat m A j - ((σ : ℤ) - L + pat m A' j) = u j then (1 : F) else 0) *
           ρ ^ (cf m j * v j * ((τ : ℤ) + pat m A j)))) =
@@ -208,15 +207,15 @@ theorem core (m L : ℕ) (hm : 3 ≤ m) (G : Finset ℕ) (hG : ∀ x ∈ G, x �
   · obtain ⟨hA, hu0⟩ := hP
     have hpat : ∀ j : ℕ, pat m A j = pat m A' j := pat_congr m A A' hA
     have hu0L : u j0 ≤ L := hG _ (hu j0)
-    have hinner : ∀ τ : Fin (2 * K + 1),
-        (∑ σ : Fin (2 * K + L + 1), w τ *
+    have hinner : ∀ τ : Fin (2 * ((m - 1) * L) + 1),
+        (∑ σ : Fin (2 * ((m - 1) * L) + L + 1), w τ *
           ((if ∀ j : Fin m, (τ : ℤ) + pat m A j - ((σ : ℤ) - L + pat m A' j) = u j then (1 : F)
             else 0) * ρ ^ (∑ j : Fin m, cf m j * v j * ((τ : ℤ) + pat m A j)))) =
           w τ * ρ ^ (∑ j : Fin m, cf m j * v j * ((τ : ℤ) + pat m A j)) := by
       intro τ
       have hτ := τ.isLt
-      let σ0 : Fin (2 * K + L + 1) := ⟨τ + L - u j0, by omega⟩
-      have hcond : ∀ σ : Fin (2 * K + L + 1),
+      let σ0 : Fin (2 * ((m - 1) * L) + L + 1) := ⟨τ + L - u j0, by omega⟩
+      have hcond : ∀ σ : Fin (2 * ((m - 1) * L) + L + 1),
           (∀ j : Fin m, (τ : ℤ) + pat m A j - ((σ : ℤ) - L + pat m A' j) = u j) ↔ σ = σ0 := by
         intro σ
         constructor
@@ -234,7 +233,8 @@ theorem core (m L : ℕ) (hm : 3 ≤ m) (G : Finset ℕ) (hG : ∀ x ∈ G, x �
       simp_rw [hcond]
       simp only [ite_mul, one_mul, zero_mul, mul_ite, mul_zero, sum_ite_eq', sum_ite_eq, mem_univ,
         ite_true]
-    refine Eq.trans (sum_congr rfl fun τ _ => hinner τ) ?_
+    trans (∑ τ : Fin (2 * ((m - 1) * L) + 1), w τ * ρ ^ (∑ j : Fin m, cf m j * v j * ((τ : ℤ) + pat m A j)))
+    · exact Finset.sum_congr rfl fun τ _ => hinner τ
     -- the exponent is linear in τ
     set k : ℤ := ∑ j, (v j : ℤ) - m * v j0 with hk
     set R : ℤ := ∑ j : Fin m, cf m j * v j * pat m A j with hR
@@ -269,7 +269,7 @@ theorem core (m L : ℕ) (hm : 3 ≤ m) (G : Finset ℕ) (hG : ∀ x ∈ G, x �
       have : ∑ j, (v j : ℤ) = ∑ _j : Fin m, (v j0 : ℤ) := sum_congr rfl fun j _ => by rw [hv0 j]
       rw [this]
       simp
-  · have hcond : ∀ (τ : Fin (2 * K + 1)) (σ : Fin (2 * K + L + 1)),
+  · have hcond : ∀ (τ : Fin (2 * ((m - 1) * L) + 1)) (σ : Fin (2 * ((m - 1) * L) + L + 1)),
         ¬ ∀ j : Fin m, (τ : ℤ) + pat m A j - ((σ : ℤ) - L + pat m A' j) = u j := by
       intro τ σ h
       apply hP
@@ -306,7 +306,7 @@ section Plumbing
 variable (N : Net)
 
 /-- The value of message `i` at a vertex that sees it (`0` otherwise). -/
-def msgVal {q : ℕ} {v : Fin N.nv} (x : N.Out q v) (i : ℕ) : ℕ :=
+def _root_.InfoTheory.PaperProofs.HeraldedNetworkCoding.Net.msgVal {q : ℕ} {v : Fin N.nv} (x : N.Out q v) (i : ℕ) : ℕ :=
   if hi : i < N.a then
     if h : v ∈ N.sees ⟨i, hi⟩ then ((x (⟨⟨i, hi⟩, h⟩ : {i : Fin N.a // v ∈ N.sees i}) : Fin q) : ℕ)
     else 0
@@ -314,7 +314,7 @@ def msgVal {q : ℕ} {v : Fin N.nv} (x : N.Out q v) (i : ℕ) : ℕ :=
 
 lemma msgVal_of {q : ℕ} {v : Fin N.nv} (x : N.Out q v) (i : N.Seen v) :
     N.msgVal x (i.1 : ℕ) = (x i : ℕ) := by
-  unfold msgVal
+  unfold Net.msgVal
   split_ifs with h1 h2
   · rfl
   · exact absurd i.2 h2
@@ -322,14 +322,14 @@ lemma msgVal_of {q : ℕ} {v : Fin N.nv} (x : N.Out q v) (i : N.Seen v) :
 
 lemma msgVal_lt {q : ℕ} {v : Fin N.nv} (x : N.Out q v) (hq : 0 < q) (i : ℕ) :
     N.msgVal x i < q := by
-  unfold msgVal
+  unfold Net.msgVal
   split_ifs
   · exact Fin.isLt _
   · exact hq
   · exact hq
 
 /-- The value of wire `e` at an incident vertex, as an integer (`0` otherwise). -/
-def wire {D : ℕ} {v : Fin N.nv} (T : N.Inc v → Fin D) (e : ℕ) : ℤ :=
+def _root_.InfoTheory.PaperProofs.HeraldedNetworkCoding.Net.wire {D : ℕ} {v : Fin N.nv} (T : N.Inc v → Fin D) (e : ℕ) : ℤ :=
   if he : e < N.b then
     if h : N.src ⟨e, he⟩ = v ∨ N.dst ⟨e, he⟩ = v then
       ((T (⟨⟨e, he⟩, h⟩ : {e : Fin N.b // N.src e = v ∨ N.dst e = v}) : Fin D) : ℕ)
@@ -343,12 +343,8 @@ def gW {n D : ℕ} (t : Fin n → Fin D) (e : ℕ) : ℤ :=
 lemma wire_localIn {D : ℕ} (t : Fin N.b → Fin D) (v : Fin N.nv) (e : ℕ) (he : e < N.b)
     (h : N.src ⟨e, he⟩ = v ∨ N.dst ⟨e, he⟩ = v) :
     N.wire (N.localIn t v) e = gW t e := by
-  unfold wire gW Net.localIn
-  split_ifs with h1 h2 h3
-  · rfl
-  · exact absurd he h3
-  · exact absurd h h2
-  · exact absurd he h1
+  unfold Net.wire gW Net.localIn
+  rw [dif_pos he, dif_pos h, dif_pos he]
 
 end Plumbing
 
@@ -356,11 +352,11 @@ section Pin
 
 variable {F : Type*} [Field F]
 
+open scoped Classical in
 /-- Summing over all wire assignments against the indicator of one assignment. -/
 lemma pin {n D : ℕ} (γ : ℕ → ℤ) (hγ : ∀ e < n, 0 ≤ γ e ∧ γ e < D) (f : (ℕ → ℤ) → F)
     (hf : ∀ W W' : ℕ → ℤ, (∀ e < n, W e = W' e) → f W = f W') :
-    (∑ t : Fin n → Fin D, by classical exact
-      if ∀ e < n, gW t e = γ e then f (gW t) else 0) = f γ := by
+    (∑ t : Fin n → Fin D, if ∀ e < n, gW t e = γ e then f (gW t) else 0) = f γ := by
   classical
   let t0 : Fin n → Fin D := fun e => ⟨(γ e).toNat, by
     have := hγ e e.isLt
@@ -583,7 +579,7 @@ lemma consistent_iff (m q : ℕ) (hm : 3 ≤ m) (x : ∀ v, (QNet m).Out q v) :
     have key : ∀ (v : Fin (m + 2)) (i : ℕ) (hi : i < m) (h : v ∈ (QNet m).sees ⟨i, hi⟩),
         (QNet m).msgVal (x v) i = (msg ⟨i, hi⟩ : ℕ) := by
       intro v i hi h
-      exact (msgVal_of (QNet m) (x v) ⟨⟨i, hi⟩, h⟩).trans (by rw [hmsg])
+      exact (msgVal_of (QNet m) (x v) ⟨⟨i, hi⟩, h⟩).trans (by rw [hmsg v ⟨⟨i, hi⟩, h⟩])
     refine ⟨fun i hi => ?_, fun j => ?_, fun j => ?_⟩
     · rw [key 0 i (by omega) (seen 0 i _ (Or.inl ⟨by omega, Or.inl (by simp)⟩)),
         key 1 i (by omega) (seen 1 i _ (Or.inl ⟨by omega, Or.inr (Fin.val_one m)⟩))]
@@ -599,7 +595,12 @@ lemma consistent_iff (m q : ℕ) (hm : 3 ≤ m) (x : ∀ v, (QNet m).Out q v) :
     apply Fin.ext
     rw [← msgVal_of (QNet m) (x v) i]
     rcases (mem_sees_iff m i.1 v).1 i.2 with ⟨hi, hv⟩ | ⟨hi, hv⟩
-    · rw [dif_pos hi, ← msgVal_of (QNet m) (x (0 : Fin (m + 2))) _]
+    · dsimp only
+      rw [dif_pos hi]
+      have h0 : (QNet m).msgVal (x (0 : Fin (m + 2))) i.1 =
+          ((x (0 : Fin (m + 2)) ⟨i.1, seen 0 i.1 i.1.isLt (Or.inl ⟨hi, Or.inl (by simp)⟩)⟩ : Fin q) : ℕ) :=
+        msgVal_of (QNet m) (x (0 : Fin (m + 2))) ⟨i.1, seen 0 i.1 i.1.isLt (Or.inl ⟨hi, Or.inl (by simp)⟩)⟩
+      rw [← h0]
       rcases hv with hv | hv
       · have : v = 0 := Fin.ext (by simpa using hv)
         subst this
@@ -607,14 +608,20 @@ lemma consistent_iff (m q : ℕ) (hm : 3 ≤ m) (x : ∀ v, (QNet m).Out q v) :
       · have : v = 1 := Fin.ext (by rw [hv, Fin.val_one])
         subst this
         exact (h1 _ (by omega)).symm
-    · rw [dif_neg (by omega), ← msgVal_of (QNet m) (x (⟨0, by omega⟩ : Fin m).succ.succ) _]
+    · dsimp only
+      have hi_lt := i.1.isLt
+      rw [dif_neg (by omega)]
+      have h0 : (QNet m).msgVal (x (⟨0, by omega⟩ : Fin m).succ.succ) i.1 =
+          ((x (⟨0, by omega⟩ : Fin m).succ.succ ⟨i.1, seen _ i.1 i.1.isLt (Or.inr ⟨by omega, hj2 _⟩)⟩ : Fin q) : ℕ) :=
+        msgVal_of (QNet m) (x (⟨0, by omega⟩ : Fin m).succ.succ) ⟨i.1, seen _ i.1 i.1.isLt (Or.inr ⟨by omega, hj2 _⟩)⟩
+      rw [← h0]
+      have hidx : (i.1 : ℕ) = m - 2 ∨ (i.1 : ℕ) = m - 1 := by omega
       have hvj : v = (⟨(v : ℕ) - 2, by omega⟩ : Fin m).succ.succ := Fin.ext (by simp; omega)
-      rw [hvj]
-      rcases (by omega : (i.1 : ℕ) = m - 2 ∨ (i.1 : ℕ) = m - 1) with h | h
-      · show (QNet m).msgVal (x _) ((i.1 : ℕ)) = (QNet m).msgVal (x _) ((i.1 : ℕ))
-        rw [h]; exact h2 _
-      · show (QNet m).msgVal (x _) ((i.1 : ℕ)) = (QNet m).msgVal (x _) ((i.1 : ℕ))
-        rw [h]; exact h3 _
+      rcases hidx with h | h
+      · rw [h]
+        exact (congrArg (fun u => (QNet m).msgVal (x u) (m - 2)) hvj).trans (h2 _)
+      · rw [h]
+        exact (congrArg (fun u => (QNet m).msgVal (x u) (m - 1)) hvj).trans (h3 _)
 
 end QNetMaps
 
@@ -631,7 +638,7 @@ theorem qnet_signed (F : Type*) [Field F] (m L : ℕ) (hm : 3 ≤ m) (G : Finset
     (fun k hk hk' => hord k hk (by rw [mul_assoc]; exact hk'))
   refine ⟨⟨Mq m L G ρ w, fun x => ?_⟩⟩
   have hq : 0 < G.card :=
-    Fin.pos (x (0 : Fin (m + 2)) ⟨⟨0, by omega⟩, (mem_sees_iff m ⟨0, by omega⟩ 0).2
+    Fin.pos (x (0 : Fin (m + 2)) ⟨⟨0, by dsimp [QNet]; omega⟩, (mem_sees_iff m ⟨0, by omega⟩ 0).2
       (Or.inl ⟨by simp; omega, Or.inl (by simp)⟩)⟩)
   have hcardL : G.card ≤ L + 1 := by
     have : G ⊆ range (L + 1) := fun y hy => mem_range.2 (Nat.lt_succ_of_le (hG y hy))
@@ -681,7 +688,6 @@ theorem qnet_signed (F : Type*) [Field F] (m L : ℕ) (hm : 3 ≤ m) (G : Finset
           ((σ : ℤ) - L + pat m (fun i => ((QNet m).msgVal (x (1 : Fin (m + 2))) i : ℤ)) j) +
             ((m - 1) * L : ℕ) := by
         simp [Γ]
-      simp only []
       rw [hj1, hj2, midF_eval]
     · intro e he
       have hτ := τ.isLt

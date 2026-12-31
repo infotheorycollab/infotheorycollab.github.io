@@ -1,11 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://infotheorycollab.github.io/</loc><lastmod>2026-12-31T05:18:29-08:00</lastmod></url>
+  <url><loc>https://infotheorycollab.github.io/</loc><lastmod>2026-12-31T12:13:25-08:00</lastmod></url>
   <url><loc>https://infotheorycollab.github.io/papers/composite-quantum-strong-converse-exponent.html</loc><lastmod>2026-12-31T03:55:29-08:00</lastmod></url>
+  <url><loc>https://infotheorycollab.github.io/papers/doubly-transitive-bms-capacity.html</loc><lastmod>2026-12-31T11:29:33-08:00</lastmod></url>
   <url><loc>https://infotheorycollab.github.io/papers/frs-list-recovery-radius-tradeoff.html</loc><lastmod>2026-12-31T01:52:58-08:00</lastmod></url>
+  <url><loc>https://infotheorycollab.github.io/papers/heralded-network-coding.html</loc><lastmod>2026-12-31T10:26:52-08:00</lastmod></url>
   <url><loc>https://infotheorycollab.github.io/papers/hierarchical-secure-aggregation-dropouts.html</loc><lastmod>2026-12-31T02:58:01-08:00</lastmod></url>
+  <url><loc>https://infotheorycollab.github.io/papers/neural-scaling-laws-survey.html</loc><lastmod>2026-12-31T10:02:06-08:00</lastmod></url>
   <url><loc>https://infotheorycollab.github.io/papers/permutation-invariant-quantum-length-bounds.html</loc><lastmod>2026-12-31T00:43:16-08:00</lastmod></url>
   <url><loc>https://infotheorycollab.github.io/papers/qldpc-optimal-weight-single-shot-thresholds.html</loc><lastmod>2026-12-31T00:24:29-08:00</lastmod></url>
+  <url><loc>https://infotheorycollab.github.io/papers/quantum-mds-length-geometry-bounds.html</loc><lastmod>2026-12-31T12:13:25-08:00</lastmod></url>
   <url><loc>https://infotheorycollab.github.io/papers/secure-aggregation-groupwise-keys-capacity.html</loc><lastmod>2026-12-31T05:18:29-08:00</lastmod></url>
   <url><loc>https://infotheorycollab.github.io/papers/aperiodic-ambiguity-sharp-bounds.html</loc><lastmod>2026-12-30T07:40:45-08:00</lastmod></url>
   <url><loc>https://infotheorycollab.github.io/papers/bandlimited-peak-awgn-asymptotics.html</loc><lastmod>2026-12-30T09:59:41-08:00</lastmod></url>
@@ -304,7 +308,6 @@
   <url><loc>https://infotheorycollab.github.io/papers/classical-capacity-additivity-bounds.html</loc><lastmod>2026-12-29T23:19:48-08:00</lastmod></url>
   <url><loc>https://infotheorycollab.github.io/papers/continual-age-dependent-dp-tradeoff.html</loc><lastmod>2026-12-29T23:19:48-08:00</lastmod></url>
   <url><loc>https://infotheorycollab.github.io/papers/dna-random-access-sharp-bounds.html</loc><lastmod>2026-12-29T23:19:48-08:00</lastmod></url>
-  <url><loc>https://infotheorycollab.github.io/papers/doubly-transitive-bms-capacity.html</loc><lastmod>2026-12-29T23:19:48-08:00</lastmod></url>
   <url><loc>https://infotheorycollab.github.io/papers/entangled-quantum-covert-capacity.html</loc><lastmod>2026-12-29T23:19:48-08:00</lastmod></url>
   <url><loc>https://infotheorycollab.github.io/papers/f-divergence-sdpi-complete-characterization.html</loc><lastmod>2026-12-29T23:19:48-08:00</lastmod></url>
   <url><loc>https://infotheorycollab.github.io/papers/finite-length-distribution-matching-complexity.html</loc><lastmod>2026-12-29T23:19:48-08:00</lastmod></url>
@@ -312,7 +315,6 @@
   <url><loc>https://infotheorycollab.github.io/papers/galois-hull-code-equivalence.html</loc><lastmod>2026-12-29T23:19:48-08:00</lastmod></url>
   <url><loc>https://infotheorycollab.github.io/papers/gaussian-source-bc-bandwidth-mismatch.html</loc><lastmod>2026-12-29T23:19:48-08:00</lastmod></url>
   <url><loc>https://infotheorycollab.github.io/papers/gaussian-wiretap-helper-jammer.html</loc><lastmod>2026-12-29T23:19:48-08:00</lastmod></url>
-  <url><loc>https://infotheorycollab.github.io/papers/heralded-network-coding.html</loc><lastmod>2026-12-29T23:19:48-08:00</lastmod></url>
   <url><loc>https://infotheorycollab.github.io/papers/hidden-markov-transcendence.html</loc><lastmod>2026-12-29T23:19:48-08:00</lastmod></url>
   <url><loc>https://infotheorycollab.github.io/papers/low-rank-trace-distance-subtomography.html</loc><lastmod>2026-12-29T23:19:48-08:00</lastmod></url>
   <url><loc>https://infotheorycollab.github.io/papers/monostatic-isac-finite-coherence-tradeoff.html</loc><lastmod>2026-12-29T23:19:48-08:00</lastmod></url>
@@ -320,7 +322,6 @@
   <url><loc>https://infotheorycollab.github.io/papers/phase-retrieval-lattice-converse.html</loc><lastmod>2026-12-29T23:19:48-08:00</lastmod></url>
   <url><loc>https://infotheorycollab.github.io/papers/quantum-channel-simulation-exponents.html</loc><lastmod>2026-12-29T23:19:48-08:00</lastmod></url>
   <url><loc>https://infotheorycollab.github.io/papers/quantum-entropy-cone-linden-winter.html</loc><lastmod>2026-12-29T23:19:48-08:00</lastmod></url>
-  <url><loc>https://infotheorycollab.github.io/papers/quantum-mds-length-geometry-bounds.html</loc><lastmod>2026-12-29T23:19:48-08:00</lastmod></url>
   <url><loc>https://infotheorycollab.github.io/papers/quantum-renyi-entropy-query-complexity.html</loc><lastmod>2026-12-29T23:19:48-08:00</lastmod></url>
   <url><loc>https://infotheorycollab.github.io/papers/sharp-complexity-pure-pf-ode.html</loc><lastmod>2026-12-29T23:19:48-08:00</lastmod></url>
   <url><loc>https://infotheorycollab.github.io/papers/time-optimal-quantum-entropy-estimation.html</loc><lastmod>2026-12-29T23:19:48-08:00</lastmod></url>

@@ -113,6 +113,7 @@ theorem profile_1113 (h : Finset (Fin 10) → ℝ) (Lq LD Lr : ℝ)
   have c66 := poly_cmi hp ({0, 1, 2, 3, 4, 6, 7, 8} : Finset (Fin 10)) ({0, 1, 2, 3, 4, 6, 7, 9} : Finset (Fin 10)) ({0, 1, 2, 3, 4, 6, 7, 8, 9} : Finset (Fin 10)) ({0, 1, 2, 3, 4, 6, 7} : Finset (Fin 10)) (by decide) (by decide)
   linarith
 
+set_option maxRecDepth 2000 in
 /-- Bethe-gap bound on `K_{2,3}`: `8 log q - 6 log D - 4 log r ≤ Γ`. -/
 theorem profile_gap (h : Finset (Fin 10) → ℝ) (Lq LD Lr : ℝ)
     (hp : IsPolymatroid 10 h)

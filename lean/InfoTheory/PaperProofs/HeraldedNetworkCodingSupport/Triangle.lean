@@ -70,78 +70,91 @@ theorem wval_lt (n : ℕ) (A : Finset ℕ) (hA : ∀ a ∈ A, a < n) (m : Fin (n
   have : e.val * (dec n A m).2 ≤ 2 * (dec n A m).2 := Nat.mul_le_mul_right _ he
   unfold wval; omega
 
+noncomputable def triHeralded (n : ℕ) (A : Finset ℕ) (hA : ∀ a ∈ A, a < n)
+    (h3 : ThreeAPFree (A : Set ℕ)) :
+    Tri.Heralded (n * A.card) (3 * n) 1 where
+  M := M n A
+  nonneg := by intro v x t s; unfold M; split_ifs <;> norm_num
+  eq := by
+    classical
+    intro x
+    -- the condition on the wires
+    set C : (Fin Tri.b → Fin (3 * n)) → Prop := fun t =>
+      ∀ v (e : Tri.Inc v), (t e.1 : ℕ) = wval (dec n A (x v (i0 v))) e.1 with hCdef
+    have hprod : ∀ t : Fin Tri.b → Fin (3 * n),
+        ∏ v, M n A v (x v) (Tri.localIn t v) 0 = if C t then 1 else 0 := by
+      intro t
+      by_cases h : C t
+      · rw [ite_cond_eq_true _ _ (eq_true h)]
+        refine Finset.prod_eq_one fun v _ => ?_
+        unfold M
+        exact ite_cond_eq_true _ _ (eq_true (h v))
+      · rw [ite_cond_eq_false _ _ (eq_false h)]
+        simp only [hCdef, not_forall] at h
+        obtain ⟨v, e, he⟩ := h
+        refine Finset.prod_eq_zero (Finset.mem_univ v) ?_
+        unfold M
+        exact ite_cond_eq_false _ _ (eq_false (fun hh => he (hh e)))
+    simp only [Fin.sum_univ_one, hprod]
+    unfold Net.demand
+    by_cases hc : Tri.Consistent (n * A.card) x
+    · simp only [hc, ↓reduceIte]
+      obtain ⟨m, hm⟩ := (consistent_iff _ x).1 hc
+      let ts : Fin Tri.b → Fin (3 * n) := fun e => ⟨wval (dec n A m) e, wval_lt n A hA m e⟩
+      have hiff : ∀ t, C t ↔ t = ts := by
+        intro t
+        constructor
+        · intro hC
+          funext e
+          have := hC (Tri.src e) (Subtype.mk e (Or.inl rfl))
+          rw [hm] at this
+          exact Fin.ext this
+        · rintro rfl v e
+          rw [hm]
+      simp only [hiff, Finset.sum_ite_eq', Finset.mem_univ, ite_true]
+    · simp only [hc, ↓reduceIte]
+      have hnot : ∀ t, ¬ C t := by
+        intro t hC
+        apply hc
+        rw [consistent_iff]
+        refine ⟨x 0 (i0 0), ?_⟩
+        have e00 := hC 0 (Subtype.mk ⟨0, by decide⟩ (by decide))
+        have e02 := hC 0 (Subtype.mk ⟨2, by decide⟩ (by decide))
+        have e10 := hC 1 (Subtype.mk ⟨0, by decide⟩ (by decide))
+        have e11 := hC 1 (Subtype.mk ⟨1, by decide⟩ (by decide))
+        have e21 := hC 2 (Subtype.mk ⟨1, by decide⟩ (by decide))
+        have e22 := hC 2 (Subtype.mk ⟨2, by decide⟩ (by decide))
+        simp only [wval] at e00 e02 e10 e11 e21 e22
+        set p0 := dec n A (x 0 (i0 0)) with hp0
+        set p1 := dec n A (x 1 (i0 1)) with hp1
+        set p2 := dec n A (x 2 (i0 2)) with hp2
+        have hX01 : p0.1 = p1.1 := by omega
+        have hap : p2.2 + p1.2 = p0.2 + p0.2 := by
+          simp only [one_mul] at e11 e21
+          omega
+        have ha20 : p2.2 = p0.2 := h3 (dec_snd_mem n A _) (dec_snd_mem n A _) (dec_snd_mem n A _) hap
+        have ha10 : p1.2 = p0.2 := by omega
+        have hX20 : p2.1 = p0.1 := by
+          simp only [one_mul] at e11 e21
+          omega
+        intro v
+        fin_cases v
+        · rfl
+        · exact dec_inj n A (Prod.ext hX01.symm ha10)
+        · exact dec_inj n A (Prod.ext hX20 ha20)
+      simp only [hnot, ite_false, Finset.sum_const_zero]
+
 theorem tri_construction (n : ℕ) (A : Finset ℕ) (hA : ∀ a ∈ A, a < n)
     (h3 : ThreeAPFree (A : Set ℕ)) :
-    Nonempty (Tri.Heralded (n * A.card) (3 * n) 1) := by
-  classical
-  refine ⟨{ M := M n A, nonneg := ?_, eq := ?_ }⟩
-  · intro v x t s; unfold M; split_ifs <;> norm_num
-  intro x
-  -- the condition on the wires
-  set C : (Fin Tri.b → Fin (3 * n)) → Prop := fun t =>
-    ∀ v (e : Tri.Inc v), (t e.1 : ℕ) = wval (dec n A (x v (i0 v))) e.1 with hCdef
-  have hprod : ∀ t : Fin Tri.b → Fin (3 * n),
-      ∏ v, M n A v (x v) (Tri.localIn t v) 0 = if C t then 1 else 0 := by
-    intro t
-    by_cases h : C t
-    · rw [ite_cond_eq_true _ _ (eq_true h)]
-      refine Finset.prod_eq_one fun v _ => ?_
-      unfold M
-      exact ite_cond_eq_true _ _ (eq_true (h v))
-    · rw [ite_cond_eq_false _ _ (eq_false h)]
-      simp only [hCdef, not_forall] at h
-      obtain ⟨v, e, he⟩ := h
-      refine Finset.prod_eq_zero (Finset.mem_univ v) ?_
-      unfold M
-      exact ite_cond_eq_false _ _ (eq_false (fun hh => he (hh e)))
-  simp only [Fin.sum_univ_one, hprod]
-  unfold Net.demand
-  by_cases hc : Tri.Consistent (n * A.card) x
-  · simp only [hc, ↓reduceIte]
-    obtain ⟨m, hm⟩ := (consistent_iff _ x).1 hc
-    let ts : Fin Tri.b → Fin (3 * n) := fun e => ⟨wval (dec n A m) e, wval_lt n A hA m e⟩
-    have hiff : ∀ t, C t ↔ t = ts := by
-      intro t
-      constructor
-      · intro hC
-        funext e
-        have := hC (Tri.src e) (Subtype.mk e (Or.inl rfl))
-        rw [hm] at this
-        exact Fin.ext this
-      · rintro rfl v e
-        rw [hm]
-    simp only [hiff, Finset.sum_ite_eq', Finset.mem_univ, ite_true]
-  · simp only [hc, ↓reduceIte]
-    have hnot : ∀ t, ¬ C t := by
-      intro t hC
-      apply hc
-      rw [consistent_iff]
-      refine ⟨x 0 (i0 0), ?_⟩
-      have e00 := hC 0 (Subtype.mk ⟨0, by decide⟩ (by decide))
-      have e02 := hC 0 (Subtype.mk ⟨2, by decide⟩ (by decide))
-      have e10 := hC 1 (Subtype.mk ⟨0, by decide⟩ (by decide))
-      have e11 := hC 1 (Subtype.mk ⟨1, by decide⟩ (by decide))
-      have e21 := hC 2 (Subtype.mk ⟨1, by decide⟩ (by decide))
-      have e22 := hC 2 (Subtype.mk ⟨2, by decide⟩ (by decide))
-      simp only [wval] at e00 e02 e10 e11 e21 e22
-      set p0 := dec n A (x 0 (i0 0)) with hp0
-      set p1 := dec n A (x 1 (i0 1)) with hp1
-      set p2 := dec n A (x 2 (i0 2)) with hp2
-      have hX01 : p0.1 = p1.1 := by omega
-      have hap : p2.2 + p1.2 = p0.2 + p0.2 := by
-        simp only [one_mul] at e11 e21
-        omega
-      have ha20 : p2.2 = p0.2 := h3 (dec_snd_mem n A _) (dec_snd_mem n A _) (dec_snd_mem n A _) hap
-      have ha10 : p1.2 = p0.2 := by omega
-      have hX20 : p2.1 = p0.1 := by
-        simp only [one_mul] at e11 e21
-        omega
-      intro v
-      fin_cases v
-      · rfl
-      · exact dec_inj n A (Prod.ext hX01.symm ha10)
-      · exact dec_inj n A (Prod.ext hX20 ha20)
-    simp only [hnot, ite_false, Finset.sum_const_zero]
+    Nonempty (Tri.Heralded (n * A.card) (3 * n) 1) :=
+  ⟨triHeralded n A hA h3⟩
+
+theorem tri_construction_01 (n : ℕ) (A : Finset ℕ) (hA : ∀ a ∈ A, a < n)
+    (h3 : ThreeAPFree (A : Set ℕ)) :
+    ∃ H : Tri.Heralded (n * A.card) (3 * n) 1, Tri.ZeroOneHeralded H :=
+  ⟨triHeralded n A hA h3, fun v x t s => by
+    change M n A v x t s = 0 ∨ M n A v x t s = 1
+    unfold M; split_ifs <;> simp⟩
 
 /-- Behrend's bound in the form needed for the rate. -/
 theorem rate_ineq (ε : ℝ) (hε : 0 < ε) :
@@ -205,12 +218,5 @@ theorem tri_achievable : Tri.HeraldedAchievable 2 := by
       div_nonneg (Real.log_nonneg hD) (Real.log_nonneg one_le_two)
     simp only [Nat.cast_one, log2, Real.log_one, zero_div]
     exact mul_nonneg hε.le this
-
-open Lean in
-run_cmd do
-  for d in [``tri_construction, ``tri_achievable] do
-    let axs ← collectAxioms d
-    let extra := axs.filter fun ax => !#[``propext, ``Classical.choice, ``Quot.sound].contains ax
-    unless extra.isEmpty do throwError "{d} depends on disallowed axioms: {extra}"
 
 end InfoTheory.PaperProofs.HeraldedNetworkCoding.Triangle

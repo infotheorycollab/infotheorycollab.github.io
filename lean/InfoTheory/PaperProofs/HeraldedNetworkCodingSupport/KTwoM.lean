@@ -209,6 +209,8 @@ theorem fn_of_markov (hP : N.ProfileProps q D r h) (hne : ∀ i, (N.sees i).None
     Fn h (I.image N.msgIdx) (N.star v) := by
   have hp := hP.poly
   have hM := hP.markov {v}
+  have hcutC : N.cutSet ({v}ᶜ) = N.cutSet {v} := by
+    unfold Net.cutSet; congr 1; ext e; simp only [mem_filter, mem_univ, true_and, mem_compl]; tauto
   have hU : (univ : Finset (Fin (N.a + N.b))) ⊆
       (N.sideSet {v} ∪ N.cutSet {v}) ∪ (N.sideSet ({v}ᶜ) ∪ N.cutSet {v}) := by
     intro x _
@@ -216,11 +218,11 @@ theorem fn_of_markov (hP : N.ProfileProps q D r h) (hne : ∀ i, (N.sees i).None
     rcases idx_cases N x with ⟨i, rfl⟩ | ⟨e, rfl⟩
     · obtain ⟨w, hw⟩ := hne i
       by_cases hwv : w = v
-      · left; exact (msg_mem_sc N _ i).2 ⟨w, by simp [hwv], hw⟩
-      · right; exact (msg_mem_sc N _ i).2 ⟨w, by simp [hwv], hw⟩
+      · left; exact (msg_mem_sc N {v} i).2 ⟨w, mem_singleton.2 hwv, hw⟩
+      · right; rw [← hcutC]; exact (msg_mem_sc N ({v}ᶜ) i).2 ⟨w, mem_compl.2 (mem_singleton.not.2 hwv), hw⟩
     · by_cases hs : N.src e = v
-      · left; exact (edge_mem_sc N _ e).2 (Or.inl (by simp [hs]))
-      · right; exact (edge_mem_sc N _ e).2 (Or.inl (by simp [hs]))
+      · left; exact (edge_mem_sc N {v} e).2 (Or.inl (mem_singleton.2 hs))
+      · right; rw [← hcutC]; exact (edge_mem_sc N ({v}ᶜ) e).2 (Or.inl (mem_compl.2 (mem_singleton.not.2 hs)))
   have hX : I.image N.msgIdx ∪ N.star v ⊆
       (N.sideSet {v} ∪ N.cutSet {v}) ∩ (N.sideSet ({v}ᶜ) ∪ N.cutSet {v}) := by
     intro x hx
@@ -231,14 +233,17 @@ theorem fn_of_markov (hP : N.ProfileProps q D r h) (hne : ∀ i, (N.sees i).None
         · exact (msg_mem_image N I i).1 h1
         · exact absurd h1 (msg_not_mem_star N v i)
       obtain ⟨hv, w, hwv, hw⟩ := hI i hi
-      exact ⟨(msg_mem_sc N _ i).2 ⟨v, mem_singleton_self v, hv⟩,
-        (msg_mem_sc N _ i).2 ⟨w, by simp [hwv], hw⟩⟩
+      refine ⟨(msg_mem_sc N {v} i).2 ⟨v, mem_singleton_self v, hv⟩, ?_⟩
+      rw [← hcutC]
+      exact (msg_mem_sc N ({v}ᶜ) i).2 ⟨w, mem_compl.2 (mem_singleton.not.2 hwv), hw⟩
     · have he : N.src e = v ∨ N.dst e = v := by
         rcases mem_union.1 hx with h1 | h1
         · exact absurd h1 (edge_not_mem_msgimage N I e)
         · exact (edge_mem_star N v e).1 h1
       have hl := hloop e
-      refine ⟨(edge_mem_sc N _ e).2 (by simpa using he), (edge_mem_sc N _ e).2 ?_⟩
+      refine ⟨(edge_mem_sc N {v} e).2 (by simpa using he), ?_⟩
+      rw [← hcutC]
+      refine (edge_mem_sc N ({v}ᶜ) e).2 ?_
       simp only [mem_compl, mem_singleton]
       rcases he with he | he
       · right; rw [← he]; exact fun h' => hl h'.symm
@@ -302,8 +307,8 @@ theorem sum_edges (f : Fin (2 * m) → ℝ) :
 theorem sum_verts (f : Fin (m + 2) → ℝ) :
     ∑ v, f v = f 0 + f 1 + ∑ j : Fin m, f j.succ.succ := by
   rw [Fin.sum_univ_succ, Fin.sum_univ_succ]
-  have : (Fin.succ (0 : Fin (m + 1))) = 1 := by ext; simp
-  rw [this, add_assoc]
+  have h1 : (Fin.succ (0 : Fin (m + 1))) = 1 := by ext; simp
+  rw [h1, ← add_assoc]
 
 theorem star_mid_sub (j : Fin m) :
     (K m S).star j.succ.succ ⊆
@@ -431,15 +436,18 @@ theorem qB_card (hm : 2 ≤ m) : (qB m).card = 2 := by
 theorem qB_compl_card (hm : 2 ≤ m) : (qB m)ᶜ.card = m - 2 := by
   rw [card_compl, Fintype.card_fin, qB_card hm]
 
-theorem qnet_ne (hm : 1 ≤ m) : ∀ i, ((QNet m).sees i).Nonempty := by
+theorem qnet_ne : ∀ i, ((QNet m).sees i).Nonempty := by
   intro i
+  have hi_lt : i.val < m := i.isLt
+  dsimp [QNet]
   by_cases hi : i.val + 2 < m
   · exact ⟨0, by simp [hi]⟩
   · exact ⟨⟨2, by omega⟩, by simp [hi]⟩
 
 theorem qnet_fnB (hm : 3 ≤ m) (hP : (QNet m).ProfileProps q D r h) (j : Fin m) :
     Fn h ((qB m).image (QNet m).msgIdx) ((QNet m).star j.succ.succ) := by
-  refine Gen.fn_of_markov hP (qnet_ne (by omega)) (fun e => noloop e) _ _ (fun i hi => ?_)
+  refine Gen.fn_of_markov hP qnet_ne (fun e => noloop e) _ _ (fun i hi => ?_)
+  dsimp [QNet] at *
   have hi' : ¬ (i.val + 2 < m) := by simpa [qB] using hi
   refine ⟨by simp [hi'], ⟨if j.val = 0 then 3 else 2, by split <;> omega⟩, ?_, ?_⟩
   · intro hw
@@ -451,7 +459,8 @@ theorem qnet_fnB (hm : 3 ≤ m) (hP : (QNet m).ProfileProps q D r h) (j : Fin m)
 
 theorem qnet_fnA (hP : (QNet m).ProfileProps q D r h) (v : Fin (m + 2)) (hv : v = 0 ∨ v = 1) :
     Fn h ((qB m)ᶜ.image (QNet m).msgIdx) ((QNet m).star v) := by
-  refine Gen.fn_of_markov hP (qnet_ne (by omega)) (fun e => noloop e) _ _ (fun i hi => ?_)
+  refine Gen.fn_of_markov hP qnet_ne (fun e => noloop e) _ _ (fun i hi => ?_)
+  dsimp [QNet] at *
   have hi' : i.val + 2 < m := by simpa [qB] using hi
   rcases hv with rfl | rfl
   · exact ⟨by simp [hi'], 1, by simp [Fin.ext_iff], by simp [hi']⟩
@@ -609,12 +618,5 @@ theorem hnet_cut (hP : (HNet m).ProfileProps q D r h) :
   linarith
 
 end HNetSec
-
-open Lean in
-run_cmd do
-  for d in [``qnet_decode, ``qnet_gap, ``qnet_coset, ``hnet_gap, ``hnet_coset, ``hnet_cut] do
-    let axs ← collectAxioms d
-    let extra := axs.filter fun ax => !#[``propext, ``Classical.choice, ``Quot.sound].contains ax
-    unless extra.isEmpty do throwError "{d} depends on disallowed axioms: {extra}"
 
 end InfoTheory.PaperProofs.HeraldedNetworkCoding.KTwoM

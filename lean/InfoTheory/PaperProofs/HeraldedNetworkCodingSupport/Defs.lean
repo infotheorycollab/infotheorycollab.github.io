@@ -76,6 +76,10 @@ structure Heralded (q D r : ℕ) where
   eq : ∀ x : (∀ v, N.Out q v),
     N.demand q x = ∑ t : Fin N.b → Fin D, ∑ s : Fin r, ∏ v, M v (x v) (N.localIn t v) s
 
+/-- A heralded restriction with 0/1 local maps. -/
+def ZeroOneHeralded {q D r : ℕ} (H : N.Heralded q D r) : Prop :=
+  ∀ v x t s, H.M v x t s = 0 ∨ H.M v x t s = 1
+
 /-- A signed restriction over a field `F`. -/
 structure Signed (F : Type*) [Field F] (q D r : ℕ) where
   M : ∀ v : Fin N.nv, N.Out q v → (N.Inc v → Fin D) → Fin r → F
