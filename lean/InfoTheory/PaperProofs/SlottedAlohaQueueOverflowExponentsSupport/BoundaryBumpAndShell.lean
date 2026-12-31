@@ -52,7 +52,7 @@ for `1 ≤ m ≤ N - 1` and `x > 1, y ≥ 1`,
 `Φ_{1, m}(x, y) ≤ max (Φ_{1, 1}(x, y)) (Φ_{1, N - 1}(x, y))`. -/
 theorem collision_outer_unimodality (A : ArrivalLaw) (N : ℕ) (hN : 3 ≤ N)
     {p x y : ℝ} (hp0 : 0 < p) (hp1 : p < 1)
-    (hx : 1 < x) (hxR : x < A.radius) (hy : 1 ≤ y) (hyR : y < A.radius) :
+    (hx : 1 < x) (hxR : (↑x : WithTop ℝ) < A.radius) (hy : 1 ≤ y) (hyR : (↑y : WithTop ℝ) < A.radius) :
     ∀ m, 1 ≤ m → m ≤ N - 1 →
       phi1mCapture A N m (collisionMu p m) x y ≤
         max (phi1mCapture A N 1 (collisionMu p 1) x y)
@@ -116,7 +116,7 @@ there exists a bump parameter `c > 0` such that the `L = 1` shell weight `h(0) =
 - at `‖r‖₁ = 1`: `Φ_{1, 1}(x, y) + (c / y) M_A(x) p (1 - p) p₀^{N - 1} < 1`. -/
 theorem thm10_bump1_c_feasible (A : ArrivalLaw) (N : ℕ) (hN : 3 ≤ N)
     {p x y : ℝ} (hp0 : 0 < p) (hp1 : p < 1) (hp0A : 0 < A.p0)
-    (hx : 1 < x) (hxR : x < A.radius) (hy : 1 ≤ y)
+    (hx : 1 < x) (hxR : (↑x : WithTop ℝ) < A.radius) (hy : 1 ≤ y)
     (hPhi11 : phi1mCapture A N 1 (collisionMu p 1) x y < 1)
     (hStay : phiStay A N p x < 1)
     (hbump : (phi1mCapture A N 0 (collisionMu p 0) x y - 1) / (1 - phiStay A N p x) <

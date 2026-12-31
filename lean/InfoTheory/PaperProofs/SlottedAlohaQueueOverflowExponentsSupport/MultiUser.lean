@@ -131,7 +131,7 @@ maximum at the two endpoints `m = 0` and `m = N - 1`:
 theorem thm8_part1_logconcave_collapse (A : ArrivalLaw) (N : ℕ) (hN : 2 ≤ N)
     (mu : ℕ → ℝ) (hmu_pos : ∀ m ≤ N - 1, 0 < mu m)
     (hmu_lc : ∀ m, m + 2 ≤ N - 1 → mu m * mu (m + 2) ≤ (mu (m + 1)) ^ 2)
-    {x y : ℝ} (hx : 1 < x) (hxR : x < A.radius) (hy : 1 ≤ y) (hyR : y < A.radius) :
+    {x y : ℝ} (hx : 1 < x) (hxR : (↑x : WithTop ℝ) < A.radius) (hy : 1 ≤ y) (hyR : (↑y : WithTop ℝ) < A.radius) :
     ∀ m ≤ N - 1,
       phi1mCapture A N m (mu m) x y ≤
         max (phi1mCapture A N 0 (mu 0) x y) (phi1mCapture A N (N - 1) (mu (N - 1)) x y) := by
@@ -212,7 +212,7 @@ For ANY light-tailed arrival law `A` with mean `λ < μ_hat < 1`, if `x₁^{sat}
    hence the symmetric maximizer `(x_max^{(k)}, y_*^{(k)}, ..., y_*^{(k)})` satisfies `y_*^{(k)} ≥ 1`. -/
 theorem thm8_part2_ystar_ge_one (A : ArrivalLaw) {mu_hat mu1j x1 : ℝ}
     (hlam_lt : A.mean < mu_hat) (hmu_lt1 : mu_hat < 1) (hmu1j_le : mu1j ≤ mu_hat)
-    (hx1_gt1 : 1 < x1) (hx1_rad : x1 < A.radius)
+    (hx1_gt1 : 1 < x1) (hx1_rad : (↑x1 : WithTop ℝ) < A.radius)
     (hsat : A.mgf x1 * (1 - mu_hat * (1 - x1⁻¹)) = 1) :
     A.mgf x1 ≤ (1 - A.mean) / (1 - mu_hat) ∧
     A.mean - A.mgf x1 * (mu_hat - mu1j * (1 - x1⁻¹)) ≤ 0 := by
@@ -278,7 +278,7 @@ condition (eq:exact-N-cond)
 is algebraically equivalent to `Φ_{1, 0}(x, y) ≤ Φ_{1, N - 1}(x, y)`. -/
 theorem thm8_part3_exact_N_cond_iff (A : ArrivalLaw) (N : ℕ) (hN : 2 ≤ N)
     {qe alpha p x y : ℝ} (hqe : 0 < qe) (hp : 0 < p)
-    (hx : 1 < x) (hxR : x < A.radius) (hy : 1 ≤ y) (hyR : y < A.radius) :
+    (hx : 1 < x) (hxR : (↑x : WithTop ℝ) < A.radius) (hy : 1 ≤ y) (hyR : (↑y : WithTop ℝ) < A.radius) :
     let pt := p * (1 - alpha)
     (1 - x⁻¹) * (1 - (1 - pt) ^ (N - 1)) ≥ ((N - 1 : ℕ) : ℝ) * (1 - pt) ^ (N - 1) * (1 - y⁻¹) ↔
     phi1mCapture A N 0 (geomCaptureMu qe alpha p 0) x y ≤

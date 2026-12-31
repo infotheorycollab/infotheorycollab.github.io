@@ -1,8 +1,9 @@
-import Mathlib.Analysis.SpecialFunctions.Log.Basic
-import Mathlib.Analysis.SpecialFunctions.Pow.Real
-import Mathlib.Analysis.Convex.Basic
-import Mathlib.Analysis.Calculus.MeanValue
-import Mathlib.Topology.Algebra.InfiniteSum.Real
+module
+public import Mathlib.Analysis.SpecialFunctions.Log.Basic
+public import Mathlib.Analysis.SpecialFunctions.Pow.Real
+public import Mathlib.Analysis.Convex.Basic
+public import Mathlib.Analysis.Calculus.MeanValue
+public import Mathlib.Topology.Algebra.InfiniteSum.Real
 
 /-!
 # Basic Definitions for Buffered Slotted ALOHA Queue-Overflow Exponents
@@ -17,6 +18,7 @@ Core mathematical objects from Section II of
 - Collision channel and symmetric capture MPR specializations
 -/
 
+@[expose] public section
 noncomputable section
 
 open Real Filter Topology
@@ -37,16 +39,18 @@ structure ArrivalLaw where
   mean_pos : 0 < mean
   mean_eq : ∑' k : ℕ, (k : ℝ) * pmf k = mean
   /-- Convergence radius `R_A > 1`. -/
-  radius : ℝ
-  one_lt_radius : 1 < radius
+  radius : WithTop ℝ
+  one_lt_radius : (↑(1:ℝ) : WithTop ℝ) < radius
   /-- Summability of `p k * z^k` for `z ∈ [0, R_A)`. -/
-  summable_mgf : ∀ z, 0 ≤ z → z < radius → Summable (fun k : ℕ => pmf k * z ^ k)
+  summable_mgf : ∀ z : ℝ, 0 ≤ z → (↑z : WithTop ℝ) < radius → Summable (fun k : ℕ => pmf k * z ^ k)
   /-- Summability of `k * p k * z^(k-1)` for `z ∈ [0, R_A)`. -/
-  summable_mgfDeriv : ∀ z, 0 ≤ z → z < radius → Summable (fun k : ℕ => (k : ℝ) * pmf k * z ^ (k - 1))
+  summable_mgfDeriv : ∀ z : ℝ, 0 ≤ z → (↑z : WithTop ℝ) < radius → Summable (fun k : ℕ => (k : ℝ) * pmf k * z ^ (k - 1))
 
 /-- An arrival law is steep (essentially smooth) if `M_A(z) → ∞` as `z ↑ R_A`. -/
 def ArrivalLaw.IsSteep (A : ArrivalLaw) : Prop :=
-  Tendsto (fun z => ∑' k : ℕ, A.pmf k * z ^ k) (𝓝[<] A.radius) atTop
+  Tendsto (fun z => ∑' k : ℕ, A.pmf k * z ^ k) (match A.radius with
+    | ⊤ => atTop
+    | (r : ℝ) => 𝓝[<] r) atTop
 
 /-- Moment generating function `M_A(z) = E[z^A]` for `z ≥ 0`. -/
 def ArrivalLaw.mgf (A : ArrivalLaw) (z : ℝ) : ℝ :=
@@ -80,7 +84,7 @@ lemma ArrivalLaw.exists_pos_pmf (A : ArrivalLaw) : ∃ k : ℕ, 1 ≤ k ∧ 0 < 
   have hmean : A.mean = 0 := by rw [← A.mean_eq]; simp [hzero]
   linarith [A.mean_pos]
 
-lemma ArrivalLaw.mgf_pos (A : ArrivalLaw) {z : ℝ} (hz : 0 < z) (hzR : z < A.radius) :
+lemma ArrivalLaw.mgf_pos (A : ArrivalLaw) {z : ℝ} (hz : 0 < z) (hzR : (↑z : WithTop ℝ) < A.radius) :
     0 < A.mgf z := by
   obtain ⟨k, _, hpk⟩ := A.exists_pos_pmf
   have hterm : 0 < A.pmf k * z ^ k := mul_pos hpk (pow_pos hz k)
@@ -89,10 +93,10 @@ lemma ArrivalLaw.mgf_pos (A : ArrivalLaw) {z : ℝ} (hz : 0 < z) (hzR : z < A.ra
   linarith
 
 lemma ArrivalLaw.mgf_strictMono (A : ArrivalLaw) {z₁ z₂ : ℝ}
-    (hz₁ : 0 < z₁) (hlt : z₁ < z₂) (hz₂R : z₂ < A.radius) :
+    (hz₁ : 0 < z₁) (hlt : z₁ < z₂) (hz₂R : (↑z₂ : WithTop ℝ) < A.radius) :
     A.mgf z₁ < A.mgf z₂ := by
   obtain ⟨k₀, hk₀, hpk₀⟩ := A.exists_pos_pmf
-  have hs₁ := A.summable_mgf z₁ hz₁.le (hlt.trans hz₂R)
+  have hs₁ := A.summable_mgf z₁ hz₁.le ((WithTop.coe_lt_coe.mpr hlt).trans hz₂R)
   have hs₂ := A.summable_mgf z₂ (hz₁.trans hlt).le hz₂R
   have hle : ∀ k, A.pmf k * z₁ ^ k ≤ A.pmf k * z₂ ^ k := fun k =>
     mul_le_mul_of_nonneg_left (pow_le_pow_left₀ hz₁.le hlt.le k) (A.pmf_nonneg k)
@@ -100,7 +104,7 @@ lemma ArrivalLaw.mgf_strictMono (A : ArrivalLaw) {z₁ z₂ : ℝ}
     mul_lt_mul_of_pos_left (pow_lt_pow_left₀ hlt hz₁.le (by omega)) hpk₀
   exact Summable.tsum_lt_tsum hle (i := k₀) hstrict hs₁ hs₂
 
-lemma ArrivalLaw.mgf_ge_linear (A : ArrivalLaw) {x : ℝ} (hx : 1 ≤ x) (hxR : x < A.radius) :
+lemma ArrivalLaw.mgf_ge_linear (A : ArrivalLaw) {x : ℝ} (hx : 1 ≤ x) (hxR : (↑x : WithTop ℝ) < A.radius) :
     1 - A.mean + A.mean * x ≤ A.mgf x := by
   have hs_mgf := A.summable_mgf x (by linarith) hxR
   have hs_p : Summable A.pmf := by
@@ -130,7 +134,7 @@ lemma ArrivalLaw.mgf_ge_linear (A : ArrivalLaw) {x : ℝ} (hx : 1 ≤ x) (hxR : 
   rw [Summable.tsum_add hs_p (hs_k.mul_right (x - 1)), tsum_mul_right, A.pmf_tsum_one, A.mean_eq] at htsum
   linarith
 
-lemma ArrivalLaw.mgf_gt_one (A : ArrivalLaw) {x : ℝ} (hx : 1 < x) (hxR : x < A.radius) :
+lemma ArrivalLaw.mgf_gt_one (A : ArrivalLaw) {x : ℝ} (hx : 1 < x) (hxR : (↑x : WithTop ℝ) < A.radius) :
     1 < A.mgf x := by
   rw [← A.mgf_one]
   exact A.mgf_strictMono zero_lt_one hx hxR
@@ -154,8 +158,8 @@ def bernoulliArrival (lam : ℝ) (h0 : 0 < lam) (h1 : lam < 1) : ArrivalLaw wher
     · intro k hk
       simp only [Finset.mem_insert, Finset.mem_singleton, not_or] at hk
       simp [hk.1, hk.2]
-  radius := 1000000
-  one_lt_radius := by norm_num
+  radius := ⊤
+  one_lt_radius := WithTop.coe_lt_top _
   summable_mgf z _ _ := by
     apply summable_of_ne_finset_zero (s := ({0, 1} : Finset ℕ))
     intro k hk
@@ -177,6 +181,22 @@ lemma bernoulliArrival_mgf (lam : ℝ) (h0 : 0 < lam) (h1 : lam < 1) (z : ℝ) :
   · intro k hk
     simp only [Finset.mem_insert, Finset.mem_singleton, not_or] at hk
     simp [hk.1, hk.2]
+
+/-- Every arrival law with an infinite radius and positive mean is steep. -/
+theorem ArrivalLaw.steep_of_infinite_radius (A : ArrivalLaw) (h : A.radius = ⊤) :
+    A.IsSteep := by
+  unfold ArrivalLaw.IsSteep
+  rw [h]
+  change Tendsto A.mgf atTop atTop
+  refine tendsto_atTop.2 fun b => ?_
+  filter_upwards [eventually_ge_atTop (1:ℝ), eventually_ge_atTop ((b-1+A.mean)/A.mean)]
+    with x hx hxb
+  exact le_trans (by linarith only [(div_le_iff₀ A.mean_pos).mp hxb])
+    (A.mgf_ge_linear hx (h.symm ▸ WithTop.coe_lt_top x))
+
+theorem bernoulliArrival_steep (lam : ℝ) (h0 : 0 < lam) (h1 : lam < 1) :
+    (bernoulliArrival lam h0 h1).IsSteep :=
+  ArrivalLaw.steep_of_infinite_radius _ rfl
 
 /-- Bernoulli MGF function directly on `ℝ`, convenient when `z` is unrestricted. -/
 def bernMgf (lam z : ℝ) : ℝ := 1 - lam + lam * z
@@ -330,15 +350,15 @@ def IsStable2 (lam1 lam2 nu1 nu2 mu1 mu2 : ℝ) : Prop :=
 
 /-- Sublevel set `Γ̄ = {(x, y) ∈ (0, R₁) × (0, R₂) : Φ₁₂(x, y) ≤ 1}` in `(x, y)` coordinates. -/
 def GammaBar (A1 A2 : ArrivalLaw) (ch : TwoUserMprChannel) (p1 p2 : ℝ) : Set (ℝ × ℝ) :=
-  {p | 0 < p.1 ∧ p.1 < A1.radius ∧ 0 < p.2 ∧ p.2 < A2.radius ∧ phi12 A1 A2 ch p1 p2 p.1 p.2 ≤ 1}
+  {p | 0 < p.1 ∧ (↑p.1 : WithTop ℝ) < A1.radius ∧ 0 < p.2 ∧ (↑p.2 : WithTop ℝ) < A2.radius ∧ phi12 A1 A2 ch p1 p2 p.1 p.2 ≤ 1}
 
 /-- Sublevel set `Γ̄₁ = {(x, y) ∈ (0, R₁) × (0, R₂) : Φ₁(x, y) ≤ 1}`. -/
 def GammaBar1 (A1 A2 : ArrivalLaw) (ch : TwoUserMprChannel) (p1 : ℝ) : Set (ℝ × ℝ) :=
-  {p | 0 < p.1 ∧ p.1 < A1.radius ∧ 0 < p.2 ∧ p.2 < A2.radius ∧ phi1 A1 A2 ch p1 p.1 p.2 ≤ 1}
+  {p | 0 < p.1 ∧ (↑p.1 : WithTop ℝ) < A1.radius ∧ 0 < p.2 ∧ (↑p.2 : WithTop ℝ) < A2.radius ∧ phi1 A1 A2 ch p1 p.1 p.2 ≤ 1}
 
 /-- Sublevel set `Γ̄₂ = {(x, y) ∈ (0, R₁) × (0, R₂) : Φ₂(x, y) ≤ 1}`. -/
 def GammaBar2 (A1 A2 : ArrivalLaw) (ch : TwoUserMprChannel) (p2 : ℝ) : Set (ℝ × ℝ) :=
-  {p | 0 < p.1 ∧ p.1 < A1.radius ∧ 0 < p.2 ∧ p.2 < A2.radius ∧ phi2 A1 A2 ch p2 p.1 p.2 ≤ 1}
+  {p | 0 < p.1 ∧ (↑p.1 : WithTop ℝ) < A1.radius ∧ 0 < p.2 ∧ (↑p.2 : WithTop ℝ) < A2.radius ∧ phi2 A1 A2 ch p2 p.1 p.2 ≤ 1}
 
 /-- Saturated single-queue jump MGF `Φ₁₂(x, 1) = M_{A₁}(x)(1 - μ₁(1 - x⁻¹))`. -/
 lemma phi12_at_y_one (A1 A2 : ArrivalLaw) (ch : TwoUserMprChannel) (p1 p2 x : ℝ) :

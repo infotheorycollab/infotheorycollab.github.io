@@ -379,7 +379,7 @@ theorem thm5_automatic_strict_regimeA (A : ArrivalLaw) {q q12 x_max y_star : ℝ
     (hq_half : 1 / 2 ≤ q) (hq_lt1 : q < 1)
     (hq12_gt : 2 * q - 1 < q12) (hq12_le : q12 ≤ q)
     (hy_gt1 : 1 < y_star) (hx_ge_y : y_star ≤ x_max)
-    (hx_rad : x_max < A.radius) (hy_rad : y_star < A.radius)
+    (hx_rad : (↑x_max : WithTop ℝ) < A.radius) (hy_rad : (↑y_star : WithTop ℝ) < A.radius)
     (hcond : 2 * q12 * (1 - x_max⁻¹) * (1 - y_star⁻¹) >
       (2 * q - 1) * ((1 - x_max⁻¹) + (1 - y_star⁻¹))) :
     let ch := symMprChannel q q12 (by linarith) hq_lt1.le (by linarith) hq12_gt.le hq12_le

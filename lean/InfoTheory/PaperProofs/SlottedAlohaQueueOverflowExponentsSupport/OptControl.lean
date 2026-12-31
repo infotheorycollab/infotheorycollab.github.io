@@ -38,8 +38,8 @@ theorem thm4_case1_strict_dominance (A : ArrivalLaw) {q p1 p2 x0 y0 X0 Y0 : ℝ}
     (hq0 : 0 ≤ q) (hq_half : q ≤ 1 / 2)
     (hp2_pos : 0 < p2) (hp2_le : p2 ≤ p1) (hp1_le : p1 ≤ 1)
     (hne : ¬ (p1 = pStarMpr q ∧ p2 = pStarMpr q))
-    (hx0_ge1 : 1 ≤ x0) (hx0_rad : x0 < A.radius)
-    (hy0_gt1 : 1 < y0) (hy0_rad : y0 < A.radius)
+    (hx0_ge1 : 1 ≤ x0) (hx0_rad : (↑x0 : WithTop ℝ) < A.radius)
+    (hy0_gt1 : 1 < y0) (hy0_rad : (↑y0 : WithTop ℝ) < A.radius)
     (hPhi12 : phi12 A A (minCorrSymMpr q hq0 (by linarith)) p1 p2 x0 y0 ≤ 1)
     (hPhi2 : phi2 A A (minCorrSymMpr q hq0 (by linarith)) p2 x0 y0 ≤ 1)
     (hX0_ge : ∀ p ∈ GammaBar A A (minCorrSymMpr q hq0 (by linarith)) (pStarMpr q) (pStarMpr q), p.2 ≤ X0)
@@ -282,8 +282,8 @@ theorem thm4_case2_strict_interior (A : ArrivalLaw) {q p1 p2 x0 y0 : ℝ}
     (hq_half : 1 / 2 ≤ q) (hq1 : q ≤ 1)
     (hp2_pos : 0 < p2) (hp2_le : p2 ≤ p1) (hp1_le : p1 ≤ 1)
     (hne : ¬ (p1 = 1 ∧ p2 = 1))
-    (hx0_ge1 : 1 ≤ x0) (hx0_rad : x0 < A.radius)
-    (hy0_gt1 : 1 < y0) (hy0_rad : y0 < A.radius)
+    (hx0_ge1 : 1 ≤ x0) (hx0_rad : (↑x0 : WithTop ℝ) < A.radius)
+    (hy0_gt1 : 1 < y0) (hy0_rad : (↑y0 : WithTop ℝ) < A.radius)
     (hPhi12 : phi12 A A (minCorrSymMpr q (by linarith) hq1) p1 p2 x0 y0 ≤ 1)
     (hPhi2 : phi2 A A (minCorrSymMpr q (by linarith) hq1) p2 x0 y0 ≤ 1) :
     phi12 A A (minCorrSymMpr q (by linarith) hq1) 1 1 x0 y0 < 1 ∧

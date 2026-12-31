@@ -1,3 +1,4 @@
+import InfoTheory.PaperProofs.SlottedAlohaQueueOverflowExponentsSupport.Cut
 import InfoTheory.PaperProofs.SlottedAlohaQueueOverflowExponentsSupport.Basic
 import InfoTheory.PaperProofs.SlottedAlohaQueueOverflowExponentsSupport.CitedInputs
 import Mathlib.Analysis.SpecialFunctions.Pow.Real
@@ -180,15 +181,30 @@ theorem thm1_bernoulli_regimeC_iff {lam1 lam2 mu1 mu2 mu12 : ℝ}
   rw [hident]
   constructor <;> intro h <;> linarith
 
-/-- **Theorem 1(1), Variational form of Regime D (`thm:2user-mpr`):**
-Given Sion minimax duality on the compact convex set `K = Γ̄_θ`,
-`inf_{h ≥ 0} [h log y_{τ₂} + sup_{θ ∈ K} (θ₁ - h θ₂)] = sup_{θ ∈ K, θ₂ ≤ log y_{τ₂}} θ₁`. -/
-theorem thm1_regimeD_variational {K : Set (Fin 2 → ℝ)} {c : ℝ}
-    (hsion : SionMinimaxDuality K {v : Fin 2 → ℝ | 0 ≤ v 0}
-      (fun v θ => v 0 * c + (θ 0 - v 0 * θ 1))) :
-    (⨅ v : {v : Fin 2 → ℝ | 0 ≤ v 0}, ⨆ θ : K, (v.1 0 * c + (θ.1 0 - v.1 0 * θ.1 1))) =
-      ⨆ θ : K, ⨅ v : {v : Fin 2 → ℝ | 0 ≤ v 0}, (v.1 0 * c + (θ.1 0 - v.1 0 * θ.1 1)) :=
-  hsion
+/-- Theorem 1, Regime D. Evaluate the cut and give a minimizing nonnegative
+multiplier in the actual logarithmic interior domain. Compactness, convexity
+and the unique maximum are explicit geometric hypotheses. -/
+theorem thm1_regimeD_variational {A1 A2 : ArrivalLaw} {ch : TwoUserMprChannel}
+    {p1 p2 : ℝ} (hp1 : p1 ∈ Set.Ioc (0:ℝ) 1)
+    (G : TwoUserGeometricData A1 A2 ch p1 p2)
+    (hconv : Convex ℝ (logGamma A1 A2 ch p1 p2))
+    (hcpt : IsCompact (logGamma A1 A2 ch p1 p2))
+    (huniq : ∀ z ∈ GammaBar A1 A2 ch p1 p2, z.1 = G.x_max → z.2 = G.y_star)
+    (hu : 1 < G.x_tau1) (hy : 1 < G.y_tau2)
+    (hd : G.y_tau2 < min G.y_star G.y_tau1) :
+    let K := logGamma A1 A2 ch p1 p2
+    let c := log G.y_tau2
+    let a := log (G.x_plus G.y_tau2)
+    sInf (supportCost K c '' Set.Ici 0) = a ∧
+    IsGreatest (Prod.fst '' {z ∈ K | z.2 ≤ c}) a ∧
+    (∃ h ≥ 0, supportCost K c h = a) ∧
+    a < log G.x_tau1 ∧ log G.x_tau1 ≤ log G.x_max := by
+  obtain ⟨hyY,hyv⟩ := lt_min_iff.mp hd
+  have hpt := G.x_plus_mem _ hy.le hyY.le
+  obtain ⟨hcost,hcut,hatt⟩ := thm1_regimeD_support hconv hcpt hpt
+    (fun t ht => G.x_plus_ge _ t hy.le hyY.le ht) G.x_max_mem (G.x_max_ge _ hpt) hy hyY
+  exact ⟨hcost,hcut,hatt,thm1_regimeD_strict hp1 hconv G.x_max_mem G.x_max_ge
+    huniq G.x_tau1_mem G.x_tau1_ge hpt hu hy hyv hyY⟩
 
 /-- **Theorem 1(2), Boundary degeneracy (`μ₂ = 0`, `thm:2user-mpr`):**
 When `μ₂ = 0` (so `μ₁₂ = 0`), `Φ₁₂(x, y) = M_{A₁}(x) M_{A₂}(y) (1 - μ₁(1 - x⁻¹))`
@@ -199,7 +215,7 @@ theorem thm1_part2_degenerate_mu2_zero (A1 A2 : ArrivalLaw) (ch : TwoUserMprChan
     (hmu2 : ch.mu2 p1 p2 = 0) :
     ch.mu12 p1 p2 = 0 ∧
     (∀ x y, phi12 A1 A2 ch p1 p2 x y = A1.mgf x * A2.mgf y * (1 - ch.mu1 p1 p2 * (1 - x⁻¹))) ∧
-    (∀ x y, 1 ≤ x → x < A1.radius → 0 < y → y < A2.radius →
+    (∀ x y : ℝ, 1 ≤ x → (↑x : WithTop ℝ) < A1.radius → 0 < y → (↑y : WithTop ℝ) < A2.radius →
       phi1 A1 A2 ch p1 x y ≤ phi12 A1 A2 ch p1 p2 x y) := by
   have hmu12_le : ch.mu12 p1 p2 ≤ 0 := hmu2 ▸ ch.mu12_le_mu2 hp1 hp1' hp2
   have hmu12_ge : 0 ≤ ch.mu12 p1 p2 := ch.mu12_nonneg hp1 hp2
@@ -327,7 +343,7 @@ theorem thm2_part1_universal_regimeD_exclusion
     set x₀ := s⁻¹
     have hx₀_gt1 : 1 < x₀ := one_lt_inv_iff₀.mpr ⟨hs_pos, hs_lt1⟩
     have hx₀_pos : 0 < x₀ := by linarith
-    have hx₀_lt_rad : x₀ < A1.radius := hcase.trans G.x_max_mem.2.1
+    have hx₀_lt_rad : (↑x₀ : WithTop ℝ) < A1.radius := (WithTop.coe_lt_coe.mpr hcase).trans G.x_max_mem.2.1
     have hx₀_inv : x₀⁻¹ = s := inv_inv s
     have hM1_x₀_pos : 0 < A1.mgf x₀ := A1.mgf_pos hx₀_pos hx₀_lt_rad
     -- Step 2a: Φ₂(x₀, y) ≤ Φ₁₂(x₀, y)
@@ -795,7 +811,7 @@ theorem thm3_phi12_strictMono_q12 (A1 A2 : ArrivalLaw)
       ch1.q1_12 = ch2.q1_12 ∧ ch1.q2_12 = ch2.q2_12)
     (hp1 : 0 < p1) (hp2 : 0 < p2)
     (hq12 : ch1.q12 < ch2.q12)
-    (hx : 1 < x) (hxR : x < A1.radius) (hy : 1 < y) (hyR : y < A2.radius) :
+    (hx : 1 < x) (hxR : (↑x : WithTop ℝ) < A1.radius) (hy : 1 < y) (hyR : (↑y : WithTop ℝ) < A2.radius) :
     phi12 A1 A2 ch1 p1 p2 x y < phi12 A1 A2 ch2 p1 p2 x y := by
   unfold phi12 phi12Gen TwoUserMprChannel.mu1 TwoUserMprChannel.mu2 TwoUserMprChannel.mu12
   rw [hmarg.1, hmarg.2.1, hmarg.2.2.1, hmarg.2.2.2]
@@ -843,7 +859,7 @@ theorem thm3_capture_dominance (A1 A2 : ArrivalLaw)
     (hregimeD_phi1 : 1 < G2.y_star → G2.y_tau2 < min G2.y_star G2.y_tau1 →
       phi1 A1 A2 ch2 p1 (G2.x_plus G2.y_tau2) G2.y_tau2 ≤ 1) :
     kmMargFactor G2 ≤ kmMargFactor G1 := by
-  have hphi_le : ∀ x y, 1 ≤ x → x < A1.radius → 1 ≤ y → y < A2.radius →
+  have hphi_le : ∀ x y : ℝ, 1 ≤ x → (↑x : WithTop ℝ) < A1.radius → 1 ≤ y → (↑y : WithTop ℝ) < A2.radius →
       phi12 A1 A2 ch1 p1 p2 x y ≤ phi12 A1 A2 ch2 p1 p2 x y := by
     intro x y hx hxR hy hyR
     unfold phi12 phi12Gen TwoUserMprChannel.mu1 TwoUserMprChannel.mu2 TwoUserMprChannel.mu12
@@ -947,7 +963,7 @@ theorem thm3_strict_interior_shrink (A1 A2 : ArrivalLaw)
       ch1.q1_12 = ch2.q1_12 ∧ ch1.q2_12 = ch2.q2_12)
     (hp1 : 0 < p1) (hp2 : 0 < p2)
     (hq12 : ch1.q12 < ch2.q12)
-    (hx : 1 < x) (hxR : x < A1.radius) (hy : 1 < y) (hyR : y < A2.radius)
+    (hx : 1 < x) (hxR : (↑x : WithTop ℝ) < A1.radius) (hy : 1 < y) (hyR : (↑y : WithTop ℝ) < A2.radius)
     (hmem : phi12 A1 A2 ch2 p1 p2 x y ≤ 1) :
     phi12 A1 A2 ch1 p1 p2 x y < 1 :=
   (thm3_phi12_strictMono_q12 A1 A2 ch1 ch2 hmarg hp1 hp2 hq12 hx hxR hy hyR).trans_le hmem

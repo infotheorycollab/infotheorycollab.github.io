@@ -1,3 +1,4 @@
+import InfoTheory.PaperProofs.SlottedAlohaQueueOverflowExponentsSupport.Balance
 import InfoTheory.PaperProofs.SlottedAlohaQueueOverflowExponentsSupport.Basic
 import InfoTheory.PaperProofs.SlottedAlohaQueueOverflowExponentsSupport.MultiUser
 import Mathlib.Analysis.SpecialFunctions.ExpDeriv
@@ -8,14 +9,9 @@ import Mathlib.Topology.Order.IntermediateValue
 /-!
 # Theorem 9: Critical Scaling `γ_c(N)` and Exact Mean-Field Lyapunov Limit
 
-Formalization of Theorem 9 (`thm:gamma-mf`, Section VI and Appendix B) of
-`Queue-Overflow Exponents and Effective Buffer Capacity of Slotted ALOHA`:
-- **Part 1**: Heavy-traffic balance equation `w_*(N, γ) = R(N, γ)`, quadratic `C_2 = 0`,
-  strict positivity `C_3 > 0` at `γ = γ_c(N)` (excluding equality), existence and uniqueness
-  of `γ_c(N) ∈ (0, N)`, position relative to `γ = 1` (`γ_c(N) < 1` for `N ≤ 4`, `γ_c(N) > 1`
-  for `N ≥ 5`), and asymptotics `γ_c(N) = (1/2) log N + (log N)/(8 √N) + O((log N)²/N)`.
-- **Part 2**: Exact mean-field Lyapunov limit `lim_{N → ∞} L_{sym}^{(N)}(α/N, γ/N) = log(γ/α - (e^γ - 1))`
-  and strict inequality `log(γ/α - (e^γ - 1)) > log(γ e^{-γ} / α)` for `α ∈ (0, γ e^{-γ})`.
+These results cover the unique balance root and polynomial signs at the critical
+point, comparisons at one and optimization of the two limiting inequalities.
+They do not assert heavy-traffic equivalence, asymptotic expansion or convergence.
 -/
 
 noncomputable section
@@ -39,6 +35,11 @@ def wStarN (N : ℕ) (gamma : ℝ) : ℝ :=
 /-- `R(N, γ) = (N - 1) s / (1 - s)`. -/
 def RN (N : ℕ) (gamma : ℝ) : ℝ :=
   ((N - 1 : ℕ) : ℝ) * sN N gamma / (1 - sN N gamma)
+
+/-- Theorem 9(1), existence and uniqueness in the original radical equation. -/
+theorem thm9_unique_balance {N : ℕ} (hN : 2 ≤ N) :
+    ∃! γ : ℝ, γ ∈ Set.Ioo (0:ℝ) N ∧ wStarN N γ = RN N γ :=
+  Balance.unique_balance hN
 
 /-- Exact quadratic `C_2 = w² - 2 c w - n c = 0` at `w = w_*(N, γ)`. -/
 lemma wStarN_quad (N : ℕ) (gamma : ℝ) (hc : 0 ≤ cN N gamma) :

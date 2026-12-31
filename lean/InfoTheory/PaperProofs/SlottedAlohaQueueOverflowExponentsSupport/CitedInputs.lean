@@ -1,31 +1,18 @@
-import InfoTheory.PaperProofs.SlottedAlohaQueueOverflowExponentsSupport.Basic
-import Mathlib.Analysis.SpecialFunctions.Log.Basic
-import Mathlib.Topology.Instances.Real.Lemmas
+module
+public import InfoTheory.PaperProofs.SlottedAlohaQueueOverflowExponentsSupport.Basic
+public import Mathlib.Analysis.SpecialFunctions.Log.Basic
+public import Mathlib.Topology.Instances.Real.Lemmas
 
 /-!
-# Cited External Published Theorems (with Proved Non-Vacuity Witnesses)
+# Stationary queue laws and external inputs
 
-This module packages **only** genuinely cited external published theorems from `references.bib`
-as explicit `Prop`/`structure` hypotheses, together with proved non-vacuity witnesses:
-
-1. **Kobayashi & Miyazawa (2014) / Miyazawa (2009)** (`KobayashiMiyazawa2D`):
-   Rough-asymptotics Tauberian characterization of the marginal decay rate `I₁ = log x_{marg,1}`
-   for a stable 2D reflected random walk with light-tailed steep upward jumps.
-2. **Sion (1958)** (`SionMinimaxCompact`):
-   Minimax theorem for a continuous convex-concave / bilinear function on a compact convex set
-   and a convex cone (used for the variational duality in Theorem 1 and Theorem 8(2)).
-3. **Foster–Lyapunov Stationary Tail Bound** (`FosterLyapunovTail`):
-   Standard Foster–Lyapunov geometric drift + Fatou's lemma + Markov's inequality giving
-   `liminf -(1/B) log P(Q₁(∞) ≥ B) ≥ log x` from a finite-expectation Lyapunov contraction.
-4. **Dembo & Zeitouni (1998, Ch. 3.1.1) / Horn & Johnson (2013)** (`PerronFrobeniusMatrixInput`):
-   Perron–Frobenius spectral radius properties (existence of strictly positive eigenvector,
-   Collatz–Wielandt lower bound, log-convexity and smoothness of `Λ_L(θ) = log ρ(T_{e^θ}^{(L)})`,
-   and ergodic Markov-additive tilting upper bound).
-
-**Zero paper-specific results are smuggled here.** Every analytical theorem of the paper
-(Theorems 1–11, Proposition 1, Lemma 1) is proved from scratch in the sibling modules.
+The stationary balance equations define the marginal tail. The cited
+random-walk reduction is a target, not a verified result. The abstract
+spectral hypotheses below do not by themselves establish their
+applicability. The logarithmic tail deduction assumes a geometric bound.
 -/
 
+@[expose] public section
 noncomputable section
 
 open Real Filter Topology
@@ -39,7 +26,7 @@ namespace InfoTheory.PaperProofs.SlottedAlohaQueueOverflowExponents
 - `(x_max, y_star)` maximizes `x` over `Γ̄`,
 - `(x_tau1, y_tau1)` maximizes `x` over `Γ̄ ∩ Γ̄₁`,
 - `(x_tau2, y_tau2)` maximizes `y` over `Γ̄ ∩ Γ̄₂`,
-- `x1_sat > 1` solves `Φ₁₂(x1_sat, 1) = 1`,
+- `x1_sat > 1` in Regime C solves `Φ₁₂(x1_sat, 1) = 1`,
 - `x_plus(y)` is the larger `x`-root of `Φ₁₂(x, y) = 1`. -/
 structure TwoUserGeometricData (A1 A2 : ArrivalLaw) (ch : TwoUserMprChannel) (p1 p2 : ℝ) where
   x_max : ℝ
@@ -56,9 +43,9 @@ structure TwoUserGeometricData (A1 A2 : ArrivalLaw) (ch : TwoUserMprChannel) (p1
   x_tau1_ge : ∀ p ∈ GammaBar A1 A2 ch p1 p2 ∩ GammaBar1 A1 A2 ch p1, p.1 ≤ x_tau1
   y_tau2_mem : (x_tau2, y_tau2) ∈ GammaBar A1 A2 ch p1 p2 ∩ GammaBar2 A1 A2 ch p2
   y_tau2_ge : ∀ p ∈ GammaBar A1 A2 ch p1 p2 ∩ GammaBar2 A1 A2 ch p2, p.2 ≤ y_tau2
-  x1_sat_gt_one : 1 < x1_sat
-  x1_sat_lt_rad : x1_sat < A1.radius
-  x1_sat_eq : phi12 A1 A2 ch p1 p2 x1_sat 1 = 1
+  x1_sat_gt_one : y_star ≤ 1 → 1 < x1_sat
+  x1_sat_lt_rad : y_star ≤ 1 → (↑x1_sat : WithTop ℝ) < A1.radius
+  x1_sat_eq : y_star ≤ 1 → phi12 A1 A2 ch p1 p2 x1_sat 1 = 1
   x_plus_mem : ∀ y, 1 ≤ y → y ≤ y_star → (x_plus y, y) ∈ GammaBar A1 A2 ch p1 p2
   x_plus_eq : ∀ y, 1 ≤ y → y ≤ y_star → phi12 A1 A2 ch p1 p2 (x_plus y) y = 1
   x_plus_ge : ∀ y x, 1 ≤ y → y ≤ y_star → (x, y) ∈ GammaBar A1 A2 ch p1 p2 → x ≤ x_plus y
@@ -74,49 +61,58 @@ def kmMargFactor {A1 A2 : ArrivalLaw} {ch : TwoUserMprChannel} {p1 p2 : ℝ}
   else if G.y_tau2 < min G.y_star G.y_tau1 then G.x_plus G.y_tau2
   else G.x_tau1
 
-/-- Cited theorem: Kobayashi & Miyazawa (2014, *Adv. Appl. Probab.* 46(2):365–399, Thm. 2.1 / 3.1–3.3)
-and Miyazawa (2009, *Math. Oper. Res.* 34(3):547–575).
-For a stable non-degenerate 2D reflected random walk with stationary tail probabilities `P(Q₁(∞) ≥ B)`,
-the logarithmic decay rate exists and equals `log (kmMargFactor G)`. -/
-def KobayashiMiyazawa2D (tailProb1 : ℕ → ℝ)
-    {A1 A2 : ArrivalLaw} {ch : TwoUserMprChannel} {p1 p2 : ℝ}
+/-- Probability of a single queue reaching 'next' from its post-departure length. -/
+def arrivalTransition (A : ArrivalLaw) (post next : ℕ) : ℝ :=
+  if post ≤ next then A.pmf (next - post) else 0
+
+/-- Two-user kernel. At the origin both departures are zero. On an axis only
+the active queue can depart. In the interior the four weights are determined
+by the two unconditional success probabilities and the joint probability. -/
+def queueKernel (A1 A2 : ArrivalLaw) (ch : TwoUserMprChannel) (p1 p2 : ℝ)
+    (q r : ℕ × ℕ) : ℝ :=
+  let a := if q.1 = 0 then 0 else if q.2 = 0 then ch.nu1 p1 else ch.mu1 p1 p2
+  let b := if q.2 = 0 then 0 else if q.1 = 0 then ch.nu2 p2 else ch.mu2 p1 p2
+  let c := if q.1 = 0 ∨ q.2 = 0 then 0 else ch.mu12 p1 p2
+  let K := fun d e : ℕ =>
+    arrivalTransition A1 (q.1-d) r.1 * arrivalTransition A2 (q.2-e) r.2
+  (1-a-b+c)*K 0 0 + (a-c)*K 1 0 + (b-c)*K 0 1 + c*K 1 1
+
+/-- Probability mass and exact countable stationarity equations. -/
+structure StationaryQueues (A1 A2 : ArrivalLaw) (ch : TwoUserMprChannel) (p1 p2 : ℝ) where
+  hp1 : p1 ∈ Set.Ioc (0:ℝ) 1
+  hp2 : p2 ∈ Set.Ioc (0:ℝ) 1
+  mass : ℕ × ℕ → ℝ
+  nonneg : ∀ q, 0 ≤ mass q
+  total : HasSum mass 1
+  invariant : ∀ r, HasSum (fun q => mass q * queueKernel A1 A2 ch p1 p2 q r) (mass r)
+
+namespace StationaryQueues
+variable {A1 A2 : ArrivalLaw} {ch : TwoUserMprChannel} {p1 p2 : ℝ}
+    (law : StationaryQueues A1 A2 ch p1 p2)
+
+def tail1 (B : ℕ) : ℝ := ∑' q : ℕ × ℕ, if B ≤ q.1 then law.mass q else 0
+
+theorem hasSum_tail1 (B : ℕ) :
+    HasSum (fun q : ℕ × ℕ => if B ≤ q.1 then law.mass q else 0) (law.tail1 B) := by
+  apply Summable.hasSum
+  exact Summable.of_nonneg_of_le
+    (fun q => by split <;> simp [law.nonneg])
+    (fun q => by split <;> simp [law.nonneg]) law.total.summable
+
+theorem tail1_zero : law.tail1 0 = 1 := by
+  simpa [tail1] using law.total.tsum_eq
+
+end StationaryQueues
+
+/-- Target application of Kobayashi–Miyazawa (2014), published Theorem 3 and (8).
+This predicate states a paper-specific conclusion for the actual stationary
+queue law. No application to the ALOHA chain is proved or assumed here. -/
+def KobayashiMiyazawa2D {A1 A2 : ArrivalLaw} {ch : TwoUserMprChannel} {p1 p2 : ℝ}
+    (law : StationaryQueues A1 A2 ch p1 p2)
     (G : TwoUserGeometricData A1 A2 ch p1 p2) : Prop :=
-  Tendsto (fun B : ℕ => -((B : ℝ)⁻¹ * Real.log (tailProb1 B))) atTop (𝓝 (Real.log (kmMargFactor G)))
+  Tendsto (fun B : ℕ => -((B : ℝ)⁻¹ * Real.log (law.tail1 B))) atTop (𝓝 (Real.log (kmMargFactor G)))
 
-/-- Non-vacuity witness for `KobayashiMiyazawa2D`: geometric tail `P(Q₁ ≥ B) = (kmMargFactor G)^{-B}`
-satisfies the limit identically whenever `kmMargFactor G > 0`. -/
-theorem kobayashiMiyazawa2D_nonvacuous
-    {A1 A2 : ArrivalLaw} {ch : TwoUserMprChannel} {p1 p2 : ℝ}
-    (G : TwoUserGeometricData A1 A2 ch p1 p2) (hpos : 0 < kmMargFactor G) :
-    KobayashiMiyazawa2D (fun B => (kmMargFactor G) ^ (-(B : ℝ))) G := by
-  unfold KobayashiMiyazawa2D
-  have hev : ∀ᶠ B : ℕ in atTop,
-      -((B : ℝ)⁻¹ * Real.log ((kmMargFactor G) ^ (-(B : ℝ)))) = Real.log (kmMargFactor G) := by
-    filter_upwards [eventually_ge_atTop 1] with B hB
-    have hBne : (B : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr (by omega)
-    rw [Real.log_rpow hpos]
-    field_simp
-  exact tendsto_const_nhds.congr' (hev.mono fun _ h => h.symm)
-
-/-! ### 2. Sion (1958) Minimax Theorem on Compact Convex Sets -/
-
-/-- Cited theorem: Sion (1958, *Pacific J. Math.* 8(1):171–176) specialized to the linear-functional
-quasipotential duality over a compact convex set `K ⊆ ℝ^k` and convex cone `C ⊆ ℝ^k`:
-`inf_{v ∈ C} sup_{θ ∈ K} f(v, θ) = sup_{θ ∈ K} inf_{v ∈ C} f(v, θ)`. -/
-def SionMinimaxDuality {ι : Type*} (K : Set (ι → ℝ)) (C : Set (ι → ℝ))
-    (f : (ι → ℝ) → (ι → ℝ) → ℝ) : Prop :=
-  (⨅ v : C, ⨆ θ : K, f v.1 θ.1) = ⨆ θ : K, ⨅ v : C, f v.1 θ.1
-
-/-- Non-vacuity witness for `SionMinimaxDuality`: trivially holds for any constant function. -/
-theorem sionMinimaxDuality_nonvacuous {ι : Type*} (K C : Set (ι → ℝ))
-    (hK : K.Nonempty) (hC : C.Nonempty) (c : ℝ) :
-    SionMinimaxDuality K C (fun _ _ => c) := by
-  unfold SionMinimaxDuality
-  have : Nonempty K := hK.to_subtype
-  have : Nonempty C := hC.to_subtype
-  simp [ciInf_const, ciSup_const]
-
-/-! ### 3. Foster–Lyapunov Geometric Drift & Stationary Tail Bound -/
+/-! ### 2. Foster–Lyapunov Geometric Drift & Stationary Tail Bound -/
 
 /-- Cited standard Markov-chain tool (Foster–Lyapunov drift + Fatou's lemma + Markov's inequality):
 if a nonnegative Lyapunov function `V` on `ℕ^N` satisfies `V(q) ≥ c_min * x^{q_1}` and contracts
@@ -160,7 +156,7 @@ theorem fosterLyapunovTailBound_proved (N : ℕ) (tailProb1 : ℕ → ℝ) (x : 
     linarith
   linarith
 
-/-! ### 4. Perron–Frobenius & Collatz–Wielandt for Finite Primitive Nonnegative Matrices -/
+/-! ### 3. Perron–Frobenius & Collatz–Wielandt for Finite Primitive Nonnegative Matrices -/
 
 /-- Cited theorem: Perron–Frobenius & Collatz–Wielandt (Horn & Johnson 2013; Dembo & Zeitouni 1998, Ch. 3.1.1)
 for a finite family of primitive nonnegative matrices `T(θ)` parametrized by `θ ∈ [0, θ_R)`.

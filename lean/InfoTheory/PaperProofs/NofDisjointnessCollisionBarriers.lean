@@ -6,6 +6,7 @@ import InfoTheory.PaperProofs.NofDisjointnessCollisionBarriersSupport.ProtocolMo
 import InfoTheory.PaperProofs.NofDisjointnessCollisionBarriersSupport.CitedInputs
 import InfoTheory.PaperProofs.NofDisjointnessCollisionBarriersSupport.CollisionPrediction
 import InfoTheory.PaperProofs.NofDisjointnessCollisionBarriersSupport.SilentOutput
+import InfoTheory.PaperProofs.NofDisjointnessCollisionBarriersSupport.DirectSum
 import InfoTheory.PaperProofs.NofDisjointnessCollisionBarriersSupport.RankBarrier
 
 /-!
@@ -23,7 +24,7 @@ Entry point re-exporting all machine-checked Lean 4 theorems matching the number
   `simBinaryLinear_dim_le_one_lb`): Simultaneous binary linear subspace overlap identity and bounds
 - **Proposition 1** (`repeated_projection_barrier`, `amplification_barrier_dpi`,
   `amplification_barrier_disjoint_blocks`, `amplification_barrier_linear_direct_sum`,
-  `amplification_barrier_exp_growth`): Majority-amplification barrier via `χ²` data processing
+  `simBinaryLinear_direct_sum`, `amplification_barrier_exp_growth`): Majority-amplification barrier via `χ²` data processing
 - **Lemma 2** (`SherstovStorozhenkoRankLB` in `CitedInputs.lean`, with `solvesRankPromise_nonvacuous`):
   Sherstov–Storozhenko (FOCS 2024 / arXiv:2410.20094, Thm. 3.15) passed as an explicit hypothesis
 - **Theorem 3** (`char2RankSketch_reduction`, `f2_multicopy_rank_barrier`,
@@ -55,6 +56,7 @@ run_cmd do
     ns ++ `amplification_barrier_dpi,
     ns ++ `amplification_barrier_disjoint_blocks,
     ns ++ `amplification_barrier_linear_direct_sum,
+    ns ++ `simBinaryLinear_direct_sum,
     ns ++ `amplification_barrier_exp_growth,
     ns ++ `solvesRankPromise_nonvacuous,
     ns ++ `char2RankSketch_reduction,
