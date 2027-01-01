@@ -576,7 +576,7 @@ lemma xMinus_half_eq {M d : ℝ} (hd : 0 < d) (hMd : d ≤ M) :
 if `E[Tr(X)] / k ≤ M_val` and `log d_val ≤ E[log det(X)] / k`, then for any random rank-`n`
 orthogonal projection `Q` (`0 < n < k`, `b = n / k`),
 `b x_-(M_val, d_val) ≤ E[Tr(Q X)] / k ≤ b x_+(M_val, d_val)`. -/
-lemma proj_variance_bounds_of_logdet {Ω' : Type} [MeasurableSpace Ω'] {prob' : Measure Ω'}
+lemma proj_variance_bounds_of_logdet {Ω' : Type*} [MeasurableSpace Ω'] {prob' : Measure Ω'}
     [IsProbabilityMeasure prob'] {k n : ℕ} (hn : 0 < n) (hnk : n < k)
     {X Q : Ω' → Matrix (Fin k) (Fin k) ℝ}
     (hX_pd : ∀ᵐ ω ∂prob', (X ω).PosDef)

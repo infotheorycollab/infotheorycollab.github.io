@@ -324,43 +324,25 @@ lemma W_ratio_mono_of_le {b c d1 D1 w : ℝ}
 
 /-! ### 3. Theorem 4, Part (b): Open-Neighborhood Exclusion of `(d₁, d₂)` -/
 
-/-- **Theorem 4, Part (b) — Open-Neighborhood Exclusion of `(d₁, d₂)`:**
-Given any admissible subsolution `sub` at `D₁ = d₁` (with `sub.u w > d₂`), for any
-`D₂ ∈ (d₂, sub.u w)`, there exists `δ₀ > 0` such that for every `δ ∈ (0, δ₀)` the
-left-hand side of the concave-Gronwall inequality (eq. (33)) strictly exceeds the right-hand
-side, excluding an open neighborhood of `(d₁, d₂)`. -/
-theorem theorem4_part_b_open_nbhd {P N1 N2 b D2 : ℝ}
-    (hP : 0 < P) (hN1 : 0 < N1) (hN12 : N1 < N2) (hb0 : 0 < b) (hb1 : b < 1)
-    (sub : AdmissibleSubsolution b (cParam P N1) (p2pLimit P N1 b) (p2pLimit P N1 b) (wParam P N1 N2))
-    (hD2_pos : 0 < D2) (hD2_lt : D2 < sub.u (wParam P N1 N2)) :
-    let c := cParam P N1
-    let w := wParam P N1 N2
-    let d1 := p2pLimit P N1 b
-    let Ts := Tstar (sub.u w) D2
-    ∃ δ₀ > (0 : ℝ), ∀ δ ∈ Ioo (0 : ℝ) δ₀,
-      ENNReal.ofReal (∫ s in Ioc (0 : ℝ) w,
-        (sub.W s / sub.W w) ^ 2 * (1 / (1 + s)) * (1 - dFn b c s / (1 + Ts))) <
+/-- At any endpoint above the target distortion, the compression integral
+exceeds every finite bound for all sufficiently small nonnegative excess. -/
+theorem compression_lintegral_gt_of_small_excess {u D2 d1 R : ℝ}
+    (hD2_pos : 0 < D2) (hD2_lt : D2 < u) (huw_lt1 : u < 1)
+    (hd1_pos : 0 < d1) (hd1_lt1 : d1 < 1) :
+    let Ts := Tstar u D2
+    ∃ δ₀ > (0 : ℝ), ∀ δ ∈ Ico (0 : ℝ) δ₀,
+      ENNReal.ofReal R <
       ∫⁻ t in Ioo (0 : ℝ) Ts,
-        ENNReal.ofReal ((sub.u w / (1 + t) - D2 / (1 + t * D2)) ^ 2 /
+        ENNReal.ofReal ((u / (1 + t) - D2 / (1 + t * D2)) ^ 2 /
           (δ + Real.log ((1 + t) / (1 + t * d1)))) := by
-  let c := cParam P N1
-  let w := wParam P N1 N2
-  let d1 := p2pLimit P N1 b
-  let Ts := Tstar (sub.u w) D2
-  have hw : 0 < w := wParam_pos hP hN1 hN12
-  have hd1_pos : 0 < d1 := p2pLimit_pos hP hN1
-  have hd1_lt1 : d1 < 1 := p2pLimit_lt_one hP hN1 hb0
-  have huw_lt1 : sub.u w < 1 := sub.u_w_lt_one hP hN1 hN12 hb0 hb1 le_rfl
-  have hTs_pos : 0 < Ts := Tstar_pos hD2_pos hD2_lt huw_lt1
-  let R : ℝ := ∫ s in Ioc (0 : ℝ) w,
-    (sub.W s / sub.W w) ^ 2 * (1 / (1 + s)) * (1 - dFn b c s / (1 + Ts))
+  intro Ts
   -- Reuse the exact monotone-convergence divergence as δ_n = 1/(n+1) → 0
   let δseq : ℕ → ℝ := fun m => 1 / ((m : ℝ) + 1)
   let F : ℕ → ℝ → ℝ≥0∞ := fun m t =>
-    ENNReal.ofReal ((sub.u w / (1 + t) - D2 / (1 + t * D2)) ^ 2 /
+    ENNReal.ofReal ((u / (1 + t) - D2 / (1 + t * D2)) ^ 2 /
       (δseq m + Real.log ((1 + t) / (1 + t * d1))))
   let F0 : ℝ → ℝ≥0∞ := fun t =>
-    ENNReal.ofReal ((sub.u w / (1 + t) - D2 / (1 + t * D2)) ^ 2 /
+    ENNReal.ofReal ((u / (1 + t) - D2 / (1 + t * D2)) ^ 2 /
       (0 + Real.log ((1 + t) / (1 + t * d1))))
   have hF_meas : ∀ m, Measurable (F m) := fun m =>
     ENNReal.measurable_ofReal.comp <|
@@ -386,92 +368,8 @@ theorem theorem4_part_b_open_nbhd {P N1 N2 b D2 : ℝ}
       refine tendsto_const_nhds.div ?_ (by linarith)
       exact hδ_lim.add tendsto_const_nhds
     exact tendsto_nhds_unique (tendsto_atTop_iSup (hF_mono t ht)) hlim
-  -- Show ∫⁻_{Ioo 0 Ts} F0 = ⊤ (identical to theorem4_part_b_slice_exclusion)
-  have htop : ∫⁻ t in Ioo (0 : ℝ) Ts, F0 t = ⊤ := by
-    by_contra hne
-    have hfin : ∫⁻ t in Ioo (0 : ℝ) Ts, F0 t ≤ ENNReal.ofReal ((∫⁻ t in Ioo (0 : ℝ) Ts, F0 t).toReal) := by
-      rw [ENNReal.ofReal_toReal hne]
-    -- Use theorem4_part_b_slice_exclusion with a dummy RHS bound? Better: direct 25-line divergence!
-    set g0 : ℝ := sub.u w - D2
-    have hg0_pos : 0 < g0 := by linarith
-    have hg_cont : ContinuousAt (fun t : ℝ => sub.u w / (1 + t) - D2 / (1 + t * D2)) 0 :=
-      (continuousAt_const.div (continuousAt_const.add continuousAt_id) (by change (1 : ℝ) + 0 ≠ 0; norm_num)).sub
-        (continuousAt_const.div (continuousAt_const.add (continuousAt_id.mul continuousAt_const))
-          (by change (1 : ℝ) + 0 * D2 ≠ 0; norm_num))
-    have hg_lim : Tendsto (fun t : ℝ => sub.u w / (1 + t) - D2 / (1 + t * D2)) (𝓝[>] 0) (𝓝 g0) := by
-      simpa [g0] using hg_cont.tendsto.mono_left nhdsWithin_le_nhds
-    have hev := (tendsto_order.mp hg_lim).1 (g0 / 2) (by linarith)
-    rw [eventually_nhdsWithin_iff, Metric.eventually_nhds_iff] at hev
-    obtain ⟨r, hr_pos, hr⟩ := hev
-    set T1 : ℝ := min Ts (r / 2)
-    have hT1_pos : 0 < T1 := lt_min hTs_pos (by linarith)
-    set C : ℝ := (g0 / 2) ^ 2 / (1 - d1)
-    have hC_pos : 0 < C := div_pos (sq_pos_of_pos (by linarith)) (by linarith)
-    have htop' : ∫⁻ t in Ioo (0 : ℝ) Ts, F0 t = ⊤ := by
-      refine ENNReal.eq_top_of_forall_nnreal_le fun M => ?_
-      set a : ℝ := T1 * Real.exp (-((M : ℝ) + 1) / C)
-      have ha_pos : 0 < a := mul_pos hT1_pos (Real.exp_pos _)
-      have ha_lt : a < T1 := by
-        have hexp_lt : Real.exp (-((M : ℝ) + 1) / C) < 1 :=
-          Real.exp_lt_one_iff.mpr (div_neg_of_neg_of_pos (neg_lt_zero.mpr (by positivity)) hC_pos)
-        calc a = T1 * Real.exp (-((M : ℝ) + 1) / C) := rfl
-          _ < T1 * 1 := mul_lt_mul_of_pos_left hexp_lt hT1_pos
-          _ = T1 := mul_one T1
-      have hlog_int : ∫ t in Ioc a T1, C / t = (M : ℝ) + 1 := by
-        rw [← intervalIntegral.integral_of_le ha_lt.le]
-        have hftc := intervalIntegral.integral_eq_sub_of_hasDerivAt
-          (f := fun t => C * Real.log t) (f' := fun t => C / t)
-          (fun t ht => by
-            rw [uIcc_of_le ha_lt.le] at ht
-            simpa [div_eq_mul_inv] using (Real.hasDerivAt_log (lt_of_lt_of_le ha_pos ht.1).ne').const_mul C)
-          (ContinuousOn.intervalIntegrable (by
-            rw [uIcc_of_le ha_lt.le]
-            intro t ht
-            exact (continuousAt_const.div continuousAt_id (lt_of_lt_of_le ha_pos ht.1).ne').continuousWithinAt))
-        rw [hftc, ← mul_sub, ← Real.log_div hT1_pos.ne' ha_pos.ne']
-        have hdiv : T1 / a = Real.exp (((M : ℝ) + 1) / C) := by
-          simp only [a]
-          rw [← div_div, div_self hT1_pos.ne', one_div, ← Real.exp_neg, neg_div, neg_neg]
-        rw [hdiv, Real.log_exp]
-        field_simp [hC_pos.ne']
-      have hint_a : IntegrableOn (fun t => C / t) (Ioc a T1) volume :=
-        (ContinuousOn.integrableOn_Icc (f := fun t => C / t) fun t ht =>
-          (continuousAt_const.div continuousAt_id (lt_of_lt_of_le ha_pos ht.1).ne').continuousWithinAt).mono_set
-          Ioc_subset_Icc_self
-      calc (M : ℝ≥0∞) = ENNReal.ofReal (M : ℝ) := (ENNReal.ofReal_coe_nnreal).symm
-        _ ≤ ENNReal.ofReal ((M : ℝ) + 1) := ENNReal.ofReal_le_ofReal (by linarith)
-        _ = ENNReal.ofReal (∫ t in Ioc a T1, C / t) := by rw [hlog_int]
-        _ = ∫⁻ t in Ioc a T1, ENNReal.ofReal (C / t) :=
-            ofReal_integral_eq_lintegral_ofReal hint_a
-              (ae_restrict_of_forall_mem measurableSet_Ioc fun t ht =>
-                div_nonneg hC_pos.le (lt_trans ha_pos ht.1).le)
-        _ = ∫⁻ t in Ioo a T1, ENNReal.ofReal (C / t) := (setLIntegral_congr Ioo_ae_eq_Ioc).symm
-        _ ≤ ∫⁻ t in Ioo a T1, F0 t := by
-            refine setLIntegral_mono_ae' measurableSet_Ioo (Eventually.of_forall fun t ht => ?_)
-            refine ENNReal.ofReal_le_ofReal ?_
-            have ht0 : 0 < t := lt_trans ha_pos ht.1
-            have ht_lt_r : dist t 0 < r := by
-              rw [Real.dist_eq, sub_zero, abs_of_pos ht0]
-              exact lt_of_lt_of_le ht.2 ((min_le_right _ _).trans (by linarith))
-            have hg_gt := hr ht_lt_r ht0
-            have hnum_ge : (g0 / 2) ^ 2 ≤ (sub.u w / (1 + t) - D2 / (1 + t * D2)) ^ 2 :=
-              pow_le_pow_left₀ (by linarith) hg_gt.le 2
-            have hlog_pos := log_ratio_pos hd1_pos hd1_lt1 ht0
-            have hlog_le : Real.log ((1 + t) / (1 + t * d1)) ≤ (1 - d1) * t := by
-              have h1 := Real.log_le_sub_one_of_pos (div_pos (by linarith) (by positivity) : 0 < (1 + t) / (1 + t * d1))
-              have h2 : (1 + t) / (1 + t * d1) - 1 = (1 - d1) * t / (1 + t * d1) := by
-                field_simp [(by positivity : 1 + t * d1 ≠ 0)]; ring
-              have h3 : (1 - d1) * t / (1 + t * d1) ≤ (1 - d1) * t :=
-                div_le_self (mul_nonneg (by linarith) ht0.le) (by nlinarith)
-              linarith
-            rw [zero_add]
-            calc C / t = (g0 / 2) ^ 2 / ((1 - d1) * t) := by unfold C; rw [div_div]
-              _ ≤ (g0 / 2) ^ 2 / Real.log ((1 + t) / (1 + t * d1)) :=
-                  div_le_div_of_nonneg_left (sq_nonneg _) hlog_pos hlog_le
-              _ ≤ (sub.u w / (1 + t) - D2 / (1 + t * D2)) ^ 2 / Real.log ((1 + t) / (1 + t * d1)) :=
-                  div_le_div_of_nonneg_right hnum_ge hlog_pos.le
-        _ ≤ ∫⁻ t in Ioo (0 : ℝ) Ts, F0 t := lintegral_mono_set (Ioo_subset_Ioo ha_pos.le (min_le_left _ _))
-    exact hne htop'
+  have htop : ∫⁻ t in Ioo (0 : ℝ) Ts, F0 t = ⊤ :=
+    compression_lintegral_zero_excess_eq_top hD2_pos hD2_lt huw_lt1 hd1_pos hd1_lt1
   have hsup_int : (⨆ m, ∫⁻ t in Ioo (0 : ℝ) Ts, F m t) = ⊤ := by
     rw [← lintegral_iSup' (fun m => (hF_meas m).aemeasurable)
       (ae_restrict_of_forall_mem measurableSet_Ioo hF_mono)]
@@ -485,7 +383,34 @@ theorem theorem4_part_b_open_nbhd {P N1 N2 b D2 : ℝ}
   refine hm0.trans_le (setLIntegral_mono_ae' measurableSet_Ioo (Eventually.of_forall fun t ht => ?_))
   refine ENNReal.ofReal_le_ofReal ?_
   have hlog_pos := log_ratio_pos hd1_pos hd1_lt1 ht.1
-  exact div_le_div_of_nonneg_left (sq_nonneg _) (add_pos hδ.1 hlog_pos) (by linarith [hδ.2])
+  exact div_le_div_of_nonneg_left (sq_nonneg _) (add_pos_of_nonneg_of_pos hδ.1 hlog_pos) (by linarith [hδ.2])
+
+/-- **Theorem 4, Part (b) — Open-Neighborhood Exclusion of `(d₁, d₂)`:**
+Given any admissible subsolution `sub` at `D₁ = d₁` (with `sub.u w > d₂`), for any
+`D₂ ∈ (d₂, sub.u w)`, there exists `δ₀ > 0` such that for every `δ ∈ (0, δ₀)` the
+left-hand side of the concave-Gronwall inequality (eq. (33)) strictly exceeds the right-hand
+side, excluding an open neighborhood of `(d₁, d₂)`. -/
+theorem theorem4_part_b_open_nbhd {P N1 N2 b D2 : ℝ}
+    (hP : 0 < P) (hN1 : 0 < N1) (hN12 : N1 < N2) (hb0 : 0 < b) (hb1 : b < 1)
+    (sub : AdmissibleSubsolution b (cParam P N1) (p2pLimit P N1 b) (p2pLimit P N1 b) (wParam P N1 N2))
+    (hD2_pos : 0 < D2) (hD2_lt : D2 < sub.u (wParam P N1 N2)) :
+    let c := cParam P N1
+    let w := wParam P N1 N2
+    let d1 := p2pLimit P N1 b
+    let Ts := Tstar (sub.u w) D2
+    ∃ δ₀ > (0 : ℝ), ∀ δ ∈ Ioo (0 : ℝ) δ₀,
+      ENNReal.ofReal (∫ s in Ioc (0 : ℝ) w,
+        (sub.W s / sub.W w) ^ 2 * (1 / (1 + s)) * (1 - dFn b c s / (1 + Ts))) <
+      ∫⁻ t in Ioo (0 : ℝ) Ts,
+        ENNReal.ofReal ((sub.u w / (1 + t) - D2 / (1 + t * D2)) ^ 2 /
+          (δ + Real.log ((1 + t) / (1 + t * d1)))) := by
+  intro c w d1 Ts
+  have huw_lt1 := sub.u_w_lt_one hP hN1 hN12 hb0 hb1 le_rfl
+  obtain ⟨δ₀, hδ₀, hδ⟩ := compression_lintegral_gt_of_small_excess hD2_pos hD2_lt huw_lt1
+    (p2pLimit_pos hP hN1) (p2pLimit_lt_one hP hN1 hb0) (R := ∫ s in Ioc (0 : ℝ) w,
+      (sub.W s / sub.W w) ^ 2 * (1 / (1 + s)) *
+        (1 - dFn b (cParam P N1) s / (1 + Tstar (sub.u w) D2)))
+  exact ⟨δ₀, hδ₀, fun δ h => hδ δ ⟨h.1.le, h.2⟩⟩
 
 /-! ### 4. Appendix C: Per-Segment Verification of Piecewise-Linear Subsolutions (eq. (42)) -/
 

@@ -273,6 +273,8 @@ theorem exists_code_d3_m2 : HasPhasePICode 9 3 2 := by
       interval_cases r <;>
       · simp only [Fin.sum_univ_succ, Fin.sum_univ_zero, Fin.val_zero, Fin.val_succ]
         dsimp [p0, p4, p8]; linarith
+    shift_diag_period := fun s r hs hsr hperiod =>
+      (no_positive_period_below_distance (by norm_num : 3 ≤ 4) hs hsr hperiod).elim
     shift_xy := fun s' r hs' hsr => by
       have hs12 : s' = 1 ∨ s' = 2 := by omega
       rcases hs12 with rfl | rfl
@@ -416,6 +418,8 @@ theorem exists_code_d3_m3 : HasPhasePICode 13 3 3 := by
       interval_cases r <;>
       · simp only [Fin.sum_univ_succ, Fin.sum_univ_zero, Fin.val_zero, Fin.val_succ]
         dsimp [p0, p6, p12]; linarith
+    shift_diag_period := fun s r hs hsr hperiod =>
+      (no_positive_period_below_distance (by norm_num : 3 ≤ 6) hs hsr hperiod).elim
     shift_xy := fun s' r hs' hsr => by
       have hs12 : s' = 1 ∨ s' = 2 := by omega
       rcases hs12 with rfl | rfl
@@ -1251,6 +1255,8 @@ theorem exists_code_d5_m4 : HasPhasePICode 27 5 4 := by
       rw [sum_fin_support _ S0 (fun w hw => by fin_cases w <;> simp [S0] at hw ⊢),
           sum_fin_support _ S1 (fun w hw => by fin_cases w <;> simp [S1] at hw ⊢)]
       interval_cases r <;> (simp [S0, S1]; dsimp [p0, p8, p16, p24]; ring)
+    shift_diag_period := fun s r hs hsr hperiod =>
+      (no_positive_period_below_distance (by norm_num : 5 ≤ 8) hs hsr hperiod).elim
     shift_xy := fun s' r hs' hsr => by
       have hs14 : s' = 1 ∨ s' = 2 ∨ s' = 3 ∨ s' = 4 := by omega
       rcases hs14 with rfl | rfl | rfl | rfl
@@ -1329,6 +1335,8 @@ theorem exists_code_d5_m5 : HasPhasePICode 33 5 5 := by
       rw [sum_fin_support _ S0 (fun w hw => by fin_cases w <;> simp [S0] at hw ⊢),
           sum_fin_support _ S1 (fun w hw => by fin_cases w <;> simp [S1] at hw ⊢)]
       interval_cases r <;> (simp [S0, S1]; dsimp [p0, p10, p20, p30]; ring)
+    shift_diag_period := fun s r hs hsr hperiod =>
+      (no_positive_period_below_distance (by norm_num : 5 ≤ 10) hs hsr hperiod).elim
     shift_xy := fun s' r hs' hsr => by
       have hs14 : s' = 1 ∨ s' = 2 ∨ s' = 3 ∨ s' = 4 := by omega
       rcases hs14 with rfl | rfl | rfl | rfl
@@ -1460,6 +1468,8 @@ theorem exists_code_d5_m3 : HasPhasePICode 25 5 3 := by
       rw [sum_fin_support _ S0 (fun w hw => by fin_cases w <;> simp [S0] at hw ⊢),
           sum_fin_support _ S1 (fun w hw => by fin_cases w <;> simp [S1] at hw ⊢)]
       interval_cases r <;> (simp [S0, S1]; dsimp [p0, p6, p12, p18, p24]; ring)
+    shift_diag_period := fun s r hs hsr hperiod =>
+      (no_positive_period_below_distance (by norm_num : 5 ≤ 6) hs hsr hperiod).elim
     shift_xy := fun s' r hs' hsr => by
       have hs14 : s' = 1 ∨ s' = 2 ∨ s' = 3 ∨ s' = 4 := by omega
       rcases hs14 with rfl | rfl | rfl | rfl

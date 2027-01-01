@@ -5,9 +5,11 @@ import InfoTheory.PaperProofs.GaussianSourceBcBandwidthMismatchSupport.Defs
 
 Per §1.6 of the manuscript standards, genuinely cited external published theorems in
 `paper/gaussian-source-bc-bandwidth-mismatch/main.tex` are packaged as explicit hypothesis
-structures (never global Lean `axiom` declarations), together with proved non-vacuity checks:
+structures, together with proved non-vacuity checks of the definitions.
+These conditional interfaces are retained for legacy supporting lemmas.
+The manuscript's main entry uses the concrete Gaussian code proofs:
 
-1. `DualSnrImmseInput`:
+1. `DualSnrModel`:
    - Vector I-MMSE relation (Guo–Shamai–Verdú 2005, *IEEE Trans. Inf. Theory* 51(4), Thm. 2);
    - Diagonal-channel Hessian formula on zero-mean sub-Gaussian inputs (Payaró–Palomar 2009,
      *IEEE Trans. Inf. Theory* 55(8), Thm. 5, eq. (69));
@@ -173,19 +175,11 @@ structure DualSnrModel (P N1 N2 : ℝ) (k n : ℕ)
     A t s ω = F t s ω + E_A1 t s ω
   block_FC_B_psd : ∀ t > 0, ∀ s > 0, ∀ᵐ ω ∂prob',
     (Matrix.fromBlocks (F t s ω) (C t s ω) (C t s ω)ᵀ (B t s ω)).PosSemidef
-  /-- Tower property for `H`-measurable projections against `E[A₁ | H]`. -/
-  tower_EA1 : ∀ t > 0, ∀ s > 0, ∀ (Q : Ω' → Matrix (Fin k) (Fin k) ℝ),
-    (∀ᵐ ω ∂prob', (Q ω).IsSymm ∧ Q ω * Q ω = Q ω) →
-    (∫ ω, (Q ω * E_A1 t s ω).trace ∂prob') = ∫ ω, (Q ω * A1 t ω).trace ∂prob'
-  /-- Physical degradation `Z_s ← Z_w` (`0 < s ≤ w`): `A - E[A₂ | H] ⪰ 0` and tower property. -/
+  /-- Physical degradation `Z_s ← Z_w` (`0 < s ≤ w`): `A - E[A₂ | H] ⪰ 0`. -/
   A_sub_EA2_psd : ∀ t > 0, ∀ s > 0, s ≤ wParam P N1 N2 → ∀ᵐ ω ∂prob',
     (A t s ω - E_A2 t s ω).PosSemidef
   E_A2_trace_eq : ∀ t > 0, ∀ s > 0, s ≤ wParam P N1 N2 →
     (∫ ω, (E_A2 t s ω).trace ∂prob') = ∫ ω, (A t (wParam P N1 N2) ω).trace ∂prob'
-  tower_EA2 : ∀ t > 0, ∀ s > 0, s ≤ wParam P N1 N2 →
-    ∀ (Q : Ω' → Matrix (Fin k) (Fin k) ℝ),
-    (∀ᵐ ω ∂prob', (Q ω).IsSymm ∧ Q ω * Q ω = Q ω) →
-    (∫ ω, (Q ω * E_A2 t s ω).trace ∂prob') = ∫ ω, (Q ω * A2 t ω).trace ∂prob'
   -- (5) Linear-estimator and Gaussian max-entropy bounds
   m_w_le : ∀ t > 0,
     (∫ ω, (A t (wParam P N1 N2) ω).trace ∂prob') / (k : ℝ) ≤
@@ -223,14 +217,6 @@ def DualSnrModel.m {P N1 N2 : ℝ} {k n : ℕ} {code : JsccCode 2 P (noisePair N
 def DualSnrModel.g {P N1 N2 : ℝ} {k n : ℕ} {code : JsccCode 2 P (noisePair N1 N2) k n}
     (M : DualSnrModel P N1 N2 k n code) (t s : ℝ) : ℝ :=
   (∫ ω, (M.B t s ω).trace ∂M.prob') / (k : ℝ)
-
-/-- Global hypothesis structure supplying a `DualSnrModel` for every radially bounded 2-receiver
-`(k, n)` code with `0 < P`, `0 < N1 < N2`, `0 < k`, `0 < n`. -/
-structure DualSnrImmseInput where
-  model : ∀ {P N1 N2 : ℝ} {k n : ℕ} (_ : 0 < P) (_ : 0 < N1) (_ : N1 < N2)
-    (_ : 0 < k) (_ : 0 < n) (code : JsccCode 2 P (noisePair N1 N2) k n)
-    {ρ : ℝ} (_ : code.IsRadiallyBounded ρ),
-    DualSnrModel P N1 N2 k n code
 
 /-- Cited achievability inputs: Goblick (1965) uncoded optimality at `b = 1`, and
 Shamai–Verdú–Zamir (1998, Thm. 2.1) / Wyner (1978) systematic uncoded + Wyner–Ziv coding

@@ -289,14 +289,10 @@ lemma tauMap_psd {n : ℕ} (M : Matrix (Fin (n + 1)) (Fin (n + 1)) ℂ) :
 def shadowEnum (n : ℕ) (K : ℝ) (A : Row n) (L : Fin (n + 1)) : ℝ :=
   K * ∑ L' : Fin (n + 1), ((-1 : ℝ) ^ L'.val) * racahC n L L' * A L'
 
-/-- **Theorem 3, Part 1 (`SU(2)` Shadow Positivity):**
-Let `Π = Mᴴ * M` be a positive semidefinite code projector (with `K > 0`) whose spin-`L`
-enumerator is `A_{L'} = (1/K^2) ∑_{M'} ‖Tr((T^{(L')}_{M'})ᴴ Π)‖²`. If `τ(T^{(L')}_{M'}) =
-(-1)^{L'} T^{(L')}_{M'}` (from `τ(J_α) = -J_α` on the degree-`L'` symmetric tensor sector
-`V_{L'}`), then the `SU(2)` shadow enumerator satisfies
-`S_L = (1/K) Tr(Π Φ_L(τ(Π))) = K ∑_{L'=0}^n (-1)^{L'} C_{L, L'} A_{L'} ≥ 0`
-for every `0 ≤ L ≤ n`. -/
-theorem thm_shadow_part1_positivity {n : ℕ} (S : SphericalTensorSystem n)
+/-- **Theorem 3, Part 1, first equality of `eq:shadow_def`.** For a projector `Π = Mᴴ * M` with
+enumerator `A`, and a spherical-tensor system of parity `τ(T^{(L')}_{M'}) = (-1)^{L'} T^{(L')}_{M'}`,
+`Tr(Π Φ_L(τ(Π))) = K S_L`. -/
+theorem thm_shadow_part1_trace {n : ℕ} (S : SphericalTensorSystem n)
     (htau : ∀ (L' : Fin (n + 1)) (M' : Fin (2 * L'.val + 1)),
       tauMap n (S.T L' M') = ((-1 : ℂ) ^ L'.val) • S.T L' M')
     (K : ℝ) (hK : 0 < K)
@@ -306,7 +302,7 @@ theorem thm_shadow_part1_positivity {n : ℕ} (S : SphericalTensorSystem n)
       A L' = (1 / K ^ 2) * ∑ M' : Fin (2 * L'.val + 1),
         (star (((S.T L' M')ᴴ * (Mᴴ * M)).trace) * (((S.T L' M')ᴴ * (Mᴴ * M)).trace)).re)
     (L : Fin (n + 1)) :
-    0 ≤ shadowEnum n K A L := by
+    ((Mᴴ * M) * spinMap S L (tauMap n (Mᴴ * M))).trace = ((K * shadowEnum n K A L : ℝ) : ℂ) := by
   let P : Matrix (Fin (n + 1)) (Fin (n + 1)) ℂ := Mᴴ * M
   have hP_herm : Pᴴ = P := by
     dsimp [P]; rw [Matrix.conjTranspose_mul, Matrix.conjTranspose_conjTranspose]
@@ -339,50 +335,71 @@ theorem thm_shadow_part1_positivity {n : ℕ} (S : SphericalTensorSystem n)
     have h1 : ((S.T L' M')ᴴ * P)ᴴ = P * S.T L' M' := by
       rw [Matrix.conjTranspose_mul, Matrix.conjTranspose_conjTranspose, hP_herm]
     rw [← h1, Matrix.trace_conjTranspose]
-  have htr_eq : (P * spinMap S L (tauMap n P)).trace =
-      ((K * shadowEnum n K A L : ℝ) : ℂ) := by
-    rw [hΦ_tau, Matrix.mul_sum, Matrix.trace_sum]
-    have hinner :
-        (∑ L' : Fin (n + 1), (P * ∑ M' : Fin (2 * L'.val + 1),
-          (((-1 : ℂ) ^ L'.val) * (racahC n L L' : ℂ) * ((S.T L' M')ᴴ * P).trace) • S.T L' M').trace) =
-        ∑ L' : Fin (n + 1), (((-1 : ℂ) ^ L'.val) * (racahC n L L' : ℂ)) *
-          ∑ M' : Fin (2 * L'.val + 1),
-            star (((S.T L' M')ᴴ * P).trace) * (((S.T L' M')ᴴ * P).trace) := by
-      refine Finset.sum_congr rfl fun L' _ => ?_
-      rw [Matrix.mul_sum, Matrix.trace_sum, Finset.mul_sum]
-      refine Finset.sum_congr rfl fun M' _ => ?_
-      rw [Matrix.mul_smul, Matrix.trace_smul, smul_eq_mul, htr_star L' M']
-      ring
-    rw [hinner]
-    unfold shadowEnum
-    have hterm_re : ∀ L' : Fin (n + 1),
-        (∑ M' : Fin (2 * L'.val + 1),
-          star (((S.T L' M')ᴴ * P).trace) * (((S.T L' M')ᴴ * P).trace)) =
-        (((K ^ 2 * A L' : ℝ)) : ℂ) := by
-      intro L'
-      rw [hA L']
-      have hK2 : K ^ 2 ≠ 0 := by positivity
-      have hsimp : K ^ 2 * ((1 / K ^ 2) * ∑ M' : Fin (2 * L'.val + 1),
-          (star (((S.T L' M')ᴴ * P).trace) * (((S.T L' M')ᴴ * P).trace)).re) =
-          ∑ M' : Fin (2 * L'.val + 1),
-            (star (((S.T L' M')ᴴ * P).trace) * (((S.T L' M')ᴴ * P).trace)).re := by
-        field_simp
-      rw [hsimp]
-      change _ = Complex.ofRealHom (∑ M', _)
-      rw [map_sum Complex.ofRealHom]
-      refine Finset.sum_congr rfl fun M' _ => ?_
-      have him : (star (((S.T L' M')ᴴ * P).trace) * (((S.T L' M')ᴴ * P).trace)).im = 0 := by
-        simp only [Complex.star_def, Complex.mul_im, Complex.conj_re, Complex.conj_im]
-        ring
-      apply Complex.ext
-      · simp [Complex.ofRealHom_eq_coe]
-      · simp [Complex.ofRealHom_eq_coe]; ring
-    simp_rw [hterm_re]
-    change _ = Complex.ofRealHom _
-    rw [map_mul, map_mul, map_sum Complex.ofRealHom, Finset.mul_sum, Finset.mul_sum]
+  change (P * spinMap S L (tauMap n P)).trace = _
+  rw [hΦ_tau, Matrix.mul_sum, Matrix.trace_sum]
+  have hinner :
+      (∑ L' : Fin (n + 1), (P * ∑ M' : Fin (2 * L'.val + 1),
+        (((-1 : ℂ) ^ L'.val) * (racahC n L L' : ℂ) * ((S.T L' M')ᴴ * P).trace) • S.T L' M').trace) =
+      ∑ L' : Fin (n + 1), (((-1 : ℂ) ^ L'.val) * (racahC n L L' : ℂ)) *
+        ∑ M' : Fin (2 * L'.val + 1),
+          star (((S.T L' M')ᴴ * P).trace) * (((S.T L' M')ᴴ * P).trace) := by
     refine Finset.sum_congr rfl fun L' _ => ?_
-    simp [Complex.ofRealHom_eq_coe]
+    rw [Matrix.mul_sum, Matrix.trace_sum, Finset.mul_sum]
+    refine Finset.sum_congr rfl fun M' _ => ?_
+    rw [Matrix.mul_smul, Matrix.trace_smul, smul_eq_mul, htr_star L' M']
     ring
+  rw [hinner]
+  unfold shadowEnum
+  have hterm_re : ∀ L' : Fin (n + 1),
+      (∑ M' : Fin (2 * L'.val + 1),
+        star (((S.T L' M')ᴴ * P).trace) * (((S.T L' M')ᴴ * P).trace)) =
+      (((K ^ 2 * A L' : ℝ)) : ℂ) := by
+    intro L'
+    rw [hA L']
+    have hK2 : K ^ 2 ≠ 0 := by positivity
+    have hsimp : K ^ 2 * ((1 / K ^ 2) * ∑ M' : Fin (2 * L'.val + 1),
+        (star (((S.T L' M')ᴴ * P).trace) * (((S.T L' M')ᴴ * P).trace)).re) =
+        ∑ M' : Fin (2 * L'.val + 1),
+          (star (((S.T L' M')ᴴ * P).trace) * (((S.T L' M')ᴴ * P).trace)).re := by
+      field_simp
+    rw [hsimp]
+    change _ = Complex.ofRealHom (∑ M', _)
+    rw [map_sum Complex.ofRealHom]
+    refine Finset.sum_congr rfl fun M' _ => ?_
+    have him : (star (((S.T L' M')ᴴ * P).trace) * (((S.T L' M')ᴴ * P).trace)).im = 0 := by
+      simp only [Complex.star_def, Complex.mul_im, Complex.conj_re, Complex.conj_im]
+      ring
+    apply Complex.ext
+    · simp [Complex.ofRealHom_eq_coe]
+    · simp [Complex.ofRealHom_eq_coe]; ring
+  simp_rw [hterm_re]
+  change _ = Complex.ofRealHom _
+  rw [map_mul, map_mul, map_sum Complex.ofRealHom, Finset.mul_sum, Finset.mul_sum]
+  refine Finset.sum_congr rfl fun L' _ => ?_
+  simp [Complex.ofRealHom_eq_coe]
+  ring
+
+/-- **Theorem 3, Part 1 (`SU(2)` Shadow Positivity):**
+Let `Π = Mᴴ * M` be a positive semidefinite code projector (with `K > 0`) whose spin-`L`
+enumerator is `A_{L'} = (1/K^2) ∑_{M'} ‖Tr((T^{(L')}_{M'})ᴴ Π)‖²`. If `τ(T^{(L')}_{M'}) =
+(-1)^{L'} T^{(L')}_{M'}` (from `τ(J_α) = -J_α` on the degree-`L'` symmetric tensor sector
+`V_{L'}`), then the `SU(2)` shadow enumerator satisfies
+`S_L = (1/K) Tr(Π Φ_L(τ(Π))) = K ∑_{L'=0}^n (-1)^{L'} C_{L, L'} A_{L'} ≥ 0`
+for every `0 ≤ L ≤ n`. -/
+theorem thm_shadow_part1_positivity {n : ℕ} (S : SphericalTensorSystem n)
+    (htau : ∀ (L' : Fin (n + 1)) (M' : Fin (2 * L'.val + 1)),
+      tauMap n (S.T L' M') = ((-1 : ℂ) ^ L'.val) • S.T L' M')
+    (K : ℝ) (hK : 0 < K)
+    (M : Matrix (Fin (n + 1)) (Fin (n + 1)) ℂ)
+    (A : Row n)
+    (hA : ∀ L' : Fin (n + 1),
+      A L' = (1 / K ^ 2) * ∑ M' : Fin (2 * L'.val + 1),
+        (star (((S.T L' M')ᴴ * (Mᴴ * M)).trace) * (((S.T L' M')ᴴ * (Mᴴ * M)).trace)).re)
+    (L : Fin (n + 1)) :
+    0 ≤ shadowEnum n K A L := by
+  let P : Matrix (Fin (n + 1)) (Fin (n + 1)) ℂ := Mᴴ * M
+  have htr_eq : (P * spinMap S L (tauMap n P)).trace = ((K * shadowEnum n K A L : ℝ) : ℂ) :=
+    thm_shadow_part1_trace S htau K hK M A hA L
   -- Step 4: Positivity of `Re Tr(P * Φ_L(τ(P)))` via `tauMap_psd` and `trace_psd_sandwich_nonneg`.
   obtain ⟨N, hN⟩ := tauMap_psd M
   have hnonneg : 0 ≤ (P * spinMap S L (tauMap n P)).trace.re := by

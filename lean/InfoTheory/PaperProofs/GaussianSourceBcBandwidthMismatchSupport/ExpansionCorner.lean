@@ -215,14 +215,13 @@ theorem theorem3_part_a_exact_corner {K : ℕ} (hK : 2 ≤ K) {P b : ℝ} {N : F
       · rfl
     · exact svz.svz_systematic_wz hK hP hb_gt hN_pos hN_mono
 
-/-- **Theorem 3, Part (b) (`thm:exp-corner`, eq. (20) — Unavoidable Cliff Discontinuity):**
-For `b > 1`, `P > 0`, `0 < N₁`, if `D₂(N₂)` is achievable alongside `d₁` at every `N₂ > N₁`,
-then `liminf_{N₂ ↓ N₁} D₂(N₂) ≥ N₁ / (P + N₁) > d₁`. -/
-theorem theorem3_part_b_cliff {P N1 b : ℝ}
+/-- A lower bound by the weak-noise point-to-point ratio forces the
+same right-limit cliff even when an inner liminf is an extended real. -/
+theorem theorem3_part_b_cliff_ereal {P N1 b : ℝ}
     (hP : 0 < P) (hN1 : 0 < N1) (hb : 1 < b)
-    (D2_fn : ℝ → ℝ)
-    (hge : ∀ N2 > N1, N2 / (P + N2) ≤ D2_fn N2) :
-    ((N1 / (P + N1) : ℝ) : EReal) ≤ Filter.liminf (fun N2 => (D2_fn N2 : EReal)) (𝓝[>] N1) ∧
+    (D2_fn : ℝ → EReal)
+    (hge : ∀ N2 > N1, ((N2 / (P + N2) : ℝ) : EReal) ≤ D2_fn N2) :
+    ((N1 / (P + N1) : ℝ) : EReal) ≤ Filter.liminf D2_fn (𝓝[>] N1) ∧
     p2pLimit P N1 b < N1 / (P + N1) := by
   have hcont : ContinuousAt (fun x : ℝ => x / (P + x)) N1 :=
     continuousAt_id.div (continuousAt_const.add continuousAt_id) (by change P + N1 ≠ 0; linarith)
@@ -233,13 +232,25 @@ theorem theorem3_part_b_cliff {P N1 b : ℝ}
   · refine le_of_forall_lt_imp_le_of_dense fun y hy => ?_
     refine Filter.le_liminf_of_le ⟨⊤, fun _ _ => le_top⟩ ?_
     filter_upwards [(tendsto_order.mp hlim).1 y hy, self_mem_nhdsWithin] with N2 hlt hN2
-    exact hlt.le.trans (EReal.coe_le_coe_iff.mpr (hge N2 hN2))
+    exact hlt.le.trans (hge N2 hN2)
   · rw [p2pLimit_eq_ratio_rpow hP hN1]
     have hbase_pos : 0 < N1 / (P + N1) := div_pos hN1 (by linarith)
     have hbase_lt : N1 / (P + N1) < 1 := (div_lt_one (by linarith)).mpr (by linarith)
     calc (N1 / (P + N1)) ^ b < (N1 / (P + N1)) ^ (1 : ℝ) :=
           Real.rpow_lt_rpow_of_exponent_gt hbase_pos hbase_lt hb
       _ = N1 / (P + N1) := Real.rpow_one _
+
+/-- **Theorem 3, Part (b) (`thm:exp-corner`, eq. (20) — Unavoidable Cliff Discontinuity):**
+For `b > 1`, `P > 0`, `0 < N₁`, if `D₂(N₂)` is achievable alongside `d₁` at every `N₂ > N₁`,
+then `liminf_{N₂ ↓ N₁} D₂(N₂) ≥ N₁ / (P + N₁) > d₁`. -/
+theorem theorem3_part_b_cliff {P N1 b : ℝ}
+    (hP : 0 < P) (hN1 : 0 < N1) (hb : 1 < b)
+    (D2_fn : ℝ → ℝ)
+    (hge : ∀ N2 > N1, N2 / (P + N2) ≤ D2_fn N2) :
+    ((N1 / (P + N1) : ℝ) : EReal) ≤ Filter.liminf (fun N2 => (D2_fn N2 : EReal)) (𝓝[>] N1) ∧
+    p2pLimit P N1 b < N1 / (P + N1) :=
+  theorem3_part_b_cliff_ereal hP hN1 hb (fun N2 => (D2_fn N2 : EReal))
+    (fun N2 hN2 => EReal.coe_le_coe_iff.mpr (hge N2 hN2))
 
 /-- **Proposition 1, Part (c) (`prop:rfz-gap`):**
 For `b > 1`, `P > 0`, `0 < N₁ < N₂`, there exists `δ₀ > 0` such that for every

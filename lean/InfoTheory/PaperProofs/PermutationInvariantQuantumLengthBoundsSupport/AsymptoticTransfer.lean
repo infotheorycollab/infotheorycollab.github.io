@@ -1,5 +1,6 @@
 module
 public import InfoTheory.PaperProofs.PermutationInvariantQuantumLengthBoundsSupport.Step3Final
+public import InfoTheory.PaperProofs.PermutationInvariantQuantumLengthBoundsSupport.HankelParseval
 public import Mathlib.Order.LiminfLimsup
 
 /-!
@@ -101,14 +102,17 @@ theorem thm_asymptotic_compact_window
         (n : ℝ) ≤ r_max * ((K : ℝ) * (d : ℝ) ^ 2 / 4) →
         ¬ HasCode n K d := by
   obtain ⟨htransfer⟩ := compactWindowTransfer_HCont hK hr1
+  have hH0v := HCont_zero
+  have hh0v := hCont_zero
+  have hHnn : ∀ v, 0 ≤ HCont v := fun v => add_nonneg (sq_nonneg _) (sq_nonneg _)
   set H := HCont
   set h := hCont
   have hH0_pos : 0 < H 0 := by
-    rw [hcert.H_zero, lem_cert_dual_item1.2.1]; positivity
+    rw [hH0v, lem_cert_dual_item1.2.1]; positivity
   have hh0_pos : 0 < h 0 := by
-    rw [hcert.h_zero, lem_cert_dual_item1.2.2.1]; positivity
+    rw [hh0v, lem_cert_dual_item1.2.2.1]; positivity
   have h4H0_h0 : 4 * H 0 / h 0 = Cstar := by
-    rw [hcert.H_zero, hcert.h_zero]; exact lem_cert_dual_item1.2.2.2.1
+    rw [hH0v, hh0v]; exact lem_cert_dual_item1.2.2.2.1
   have hr_pos : 0 < r_max := by linarith
   have hK_pos : (0 : ℝ) < (K : ℝ) := by positivity
   -- Choose `ε > 0` small enough for all three Step 4 strict inequalities simultaneously.
@@ -332,7 +336,7 @@ theorem thm_asymptotic_compact_window
         have : 4 / Cstar ≤ 4 / r_mid := div_le_div_of_nonneg_left (by norm_num) hr_mid_pos hr_mid_lt.le
         linarith
       have h2 : (4 / r_mid - 4 / Cstar) * ((37 / 100 : ℝ) * H 0) ≤ (4 / r - 4 / Cstar) * H (2 * u) := by
-        have hH2u_nn : 0 ≤ H (2 * u) := hcert.H_nonneg _
+        have hH2u_nn : 0 ≤ H (2 * u) := hHnn _
         have ha : (4 / r_mid - 4 / Cstar) * ((37 / 100 : ℝ) * H 0) ≤ (4 / r_mid - 4 / Cstar) * H (2 * u) :=
           mul_le_mul_of_nonneg_left hH2u_ge hdiff_nn
         have hb : (4 / r_mid - 4 / Cstar) * H (2 * u) ≤ (4 / r - 4 / Cstar) * H (2 * u) :=

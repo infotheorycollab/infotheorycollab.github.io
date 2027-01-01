@@ -258,6 +258,14 @@ theorem choose_le_exp_hnat {N k : ℕ} (hk0 : 0 < k) (hkN : k < N) :
   rw [mul_assoc, ← Real.exp_add, neg_add_cancel, Real.exp_zero, mul_one, one_mul] at hmul
   exact hmul
 
+/-- The same bound with `k = N` allowed. -/
+theorem choose_le_exp_hnat_of_le {N k : ℕ} (hk0 : 0 < k) (hkN : k ≤ N) :
+    ((N.choose k : ℕ) : ℝ) ≤ Real.exp ((N : ℝ) * hnat ((k : ℝ) / (N : ℝ))) := by
+  rcases hkN.lt_or_eq with h | rfl
+  · exact choose_le_exp_hnat hk0 h
+  · have hk : (k : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr hk0.ne'
+    simp [hnat, div_self hk]
+
 /-- Lower binary-entropy binomial bound: for `0 < k < N`,
 `exp(N * hnat(k / N)) / (N + 1) ≤ C(N, k)` (from maximality of the `k`-th term in
 `((k/N) + (1 - k/N))^N = 1`). -/
@@ -526,13 +534,13 @@ lemma gExp_eq_fExp (d1 d2 δ α : ℝ) :
 
 /-- **Linear-Size Entropy Bound (Theorem 6(c), second bullet):**
 For `n_0 = d_c u`, `m_0 = d_v u`, `E = d_v n_0 = d_c m_0`, `0 < s < n_0`, `0 < t < m_0`, and
-`d_v s < d_c t`, setting `α = s / n_0` and `y_t = t / m_0`, the exact configuration-model term
+`d_v s ≤ d_c t`, setting `α = s / n_0` and `y_t = t / m_0`, the exact configuration-model term
 satisfies
 `C(n_0, s) * C(m_0, t) * C(d_c t, d_v s) / C(E, d_v s) ≤ (E + 1) * exp(n_0 * gExp(d_v, d_c, α, y_t))`. -/
 theorem config_model_linear_size_term_le {dv dc n0 m0 E s t : ℕ}
     (hdv : 0 < dv) (hdc : 0 < dc)
     (hEA : dv * n0 = E) (hEB : dc * m0 = E)
-    (hs0 : 0 < s) (hsn : s < n0) (ht0 : 0 < t) (htm : t < m0) (hst : dv * s < dc * t) :
+    (hs0 : 0 < s) (hsn : s < n0) (ht0 : 0 < t) (htm : t < m0) (hst : dv * s ≤ dc * t) :
     let α : ℝ := (s : ℝ) / (n0 : ℝ)
     let yt : ℝ := (t : ℝ) / (m0 : ℝ)
     ((n0.choose s : ℕ) : ℝ) * ((m0.choose t : ℕ) : ℝ) *
@@ -550,7 +558,7 @@ theorem config_model_linear_size_term_le {dv dc n0 m0 E s t : ℕ}
   have hEB_r : (dc : ℝ) * (m0 : ℝ) = (E : ℝ) := by exact_mod_cast hEB
   have h1 := choose_le_exp_hnat hs0 hsn
   have h2 := choose_le_exp_hnat ht0 htm
-  have h3 := choose_le_exp_hnat (Nat.mul_pos hdv hs0) hst
+  have h3 := choose_le_exp_hnat_of_le (Nat.mul_pos hdv hs0) hst
   have h4 := exp_hnat_div_le_choose (Nat.mul_pos hdv hs0)
     (show dv * s < E by rw [← hEA]; exact Nat.mul_lt_mul_of_pos_left hsn hdv)
   have hchE_pos : (0 : ℝ) < ((E.choose (dv * s) : ℕ) : ℝ) :=

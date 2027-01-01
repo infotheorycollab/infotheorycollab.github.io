@@ -564,6 +564,231 @@ lemma AdmissibleSubsolution.u_w_lt_one {P N1 N2 b D1 : ℝ}
 Given any radially bounded `(k, n)` code (`0 < n < k`) satisfying the two-branch differential
 inequality (eq. (37)) for `mtilde(t, s) = (1 + t) m(t, s)` and any admissible subsolution `u`
 with `0 < D₂ < u(w)`, the concave-Gronwall integral inequality (eq. (33)) holds. -/
+theorem compressionFiniteBound_of_gronwall {P N1 N2 : ℝ} {k n : ℕ}
+    (hP : 0 < P) (hN1 : 0 < N1) (hN12 : N1 < N2) (hn : 0 < n) (hnk : n < k)
+    (m sourceSquare : ℝ → ℝ → ℝ) (m0 : ℝ → ℝ)
+    (hmSmooth : ContDiffOn ℝ 1 (fun p : ℝ × ℝ => m p.1 p.2) {p | 0 < p.1 ∧ 0 < p.2})
+    (hm_deriv_t : ∀ t > 0, ∀ s > 0, HasDerivAt (fun τ => m τ s) (-sourceSquare t s) t)
+    (hSourceNonneg : ∀ t s, 0 ≤ sourceSquare t s)
+    (hSourceMeas : Measurable (fun p : ℝ × ℝ => sourceSquare p.1 p.2))
+    (hm_tendsto_t0 : ∀ s > 0, Tendsto (fun t => m t s) (𝓝[>] 0) (𝓝 (m0 s)))
+    (hm0_le_one : ∀ s > 0, m0 s ≤ 1)
+    (hm_lower : ∀ t > 0, ∀ s > 0,
+      dFn ((n : ℝ) / (k : ℝ)) (cParam P N1) s / (1 + t) ≤ m t s)
+    {D1 D2 : ℝ} (hD1_ge : p2pLimit P N1 ((n : ℝ) / (k : ℝ)) ≤ D1)
+    (sub : AdmissibleSubsolution ((n : ℝ) / (k : ℝ)) (cParam P N1)
+      (p2pLimit P N1 ((n : ℝ) / (k : ℝ))) D1 (wParam P N1 N2))
+    (hlam_int : IntegrableOn sub.lam (Ioc 0 (wParam P N1 N2)) volume)
+    (hD2_pos : 0 < D2) (hD2_lt : D2 < sub.u (wParam P N1 N2))
+    (Ts : ℝ) (hTs_pos : 0 < Ts) (hTs_le : Ts ≤ Tstar (sub.u (wParam P N1 N2)) D2)
+    (hgronwall_t : ∀ t ∈ Ioo (0 : ℝ) (Tstar (sub.u (wParam P N1 N2)) D2),
+      sub.u (wParam P N1 N2) / (1 + t) - D2 / (1 + t * D2) ≤
+        Real.sqrt (∫ s in Ioc (0 : ℝ) (wParam P N1 N2),
+          (sub.W s / sub.W (wParam P N1 N2)) ^ 2 * (1 / (1 + s)) *
+            sourceSquare t s) *
+        Real.sqrt (deltaExcess D1 (p2pLimit P N1 ((n : ℝ) / (k : ℝ))) +
+          Real.log ((1 + t) / (1 + t * p2pLimit P N1 ((n : ℝ) / (k : ℝ))))))
+    (hW_meas : AEMeasurable (fun s : ℝ => (sub.W s / sub.W (wParam P N1 N2)) ^ 2 * (1 / (1 + s)))
+      (volume.restrict (Ioc 0 (wParam P N1 N2))))
+    (hA_int_s : ∀ t ∈ Ioo (0 : ℝ) (Tstar (sub.u (wParam P N1 N2)) D2),
+      IntegrableOn (fun s => (sub.W s / sub.W (wParam P N1 N2)) ^ 2 * (1 / (1 + s)) *
+        sourceSquare t s) (Ioc 0 (wParam P N1 N2)) volume) :
+    let b : ℝ := (n : ℝ) / (k : ℝ)
+    let c : ℝ := cParam P N1
+    let w : ℝ := wParam P N1 N2
+    let d1 : ℝ := p2pLimit P N1 b
+    let δ : ℝ := deltaExcess D1 d1
+    (∫⁻ t in Ioo (0 : ℝ) Ts,
+      ENNReal.ofReal ((sub.u w / (1 + t) - D2 / (1 + t * D2)) ^ 2 /
+        (δ + Real.log ((1 + t) / (1 + t * d1))))) ≤
+    ENNReal.ofReal (∫ s in Ioc (0 : ℝ) w,
+      (sub.W s / sub.W w) ^ 2 * (1 / (1 + s)) * (1 - dFn b c s / (1 + Ts))) := by
+  have hk : 0 < k := lt_trans hn hnk
+  let b : ℝ := (n : ℝ) / (k : ℝ)
+  let c : ℝ := cParam P N1
+  let w : ℝ := wParam P N1 N2
+  let d1 : ℝ := p2pLimit P N1 b
+  let δ : ℝ := deltaExcess D1 d1
+  have hb0 : 0 < b := div_pos (Nat.cast_pos.mpr hn) (Nat.cast_pos.mpr hk)
+  have hb1 : b < 1 := (div_lt_one (Nat.cast_pos.mpr hk)).mpr (Nat.cast_lt.mpr hnk)
+  have hc0 : 0 < c := cParam_pos hP hN1
+  have hc1 : c < 1 := cParam_lt_one hP hN1
+  have hw : 0 < w := wParam_pos hP hN1 hN12
+  have hd1_pos : 0 < d1 := p2pLimit_pos hP hN1
+  have hd1_lt1 : d1 < 1 := p2pLimit_lt_one hP hN1 hb0
+  have hδ_nn : 0 ≤ δ := Real.log_nonneg ((one_le_div hd1_pos).mpr hD1_ge)
+  have huw_lt1 : sub.u w < 1 := sub.u_w_lt_one hP hN1 hN12 hb0 hb1 hD1_ge
+  -- Step 1: Pointwise square & divide by δ + log((1+t)/(1+t d1)) on t ∈ (0, T*)
+  have hpt_t : ∀ t ∈ Ioo (0 : ℝ) Ts,
+      ENNReal.ofReal ((sub.u w / (1 + t) - D2 / (1 + t * D2)) ^ 2 /
+        (δ + Real.log ((1 + t) / (1 + t * d1)))) ≤
+      ∫⁻ s in Ioc (0 : ℝ) w,
+        ENNReal.ofReal ((sub.W s / sub.W w) ^ 2 * (1 / (1 + s)) *
+          sourceSquare t s) := by
+    intro t ht
+    have htMax : t ∈ Ioo (0 : ℝ) (Tstar (sub.u w) D2) := ⟨ht.1, ht.2.trans_le hTs_le⟩
+    have hg_pos := comp_g_pos hD2_pos hD2_lt huw_lt1 ht.1.le htMax.2
+    have hlog_pos := log_ratio_pos hd1_pos hd1_lt1 ht.1
+    have hden_pos : 0 < δ + Real.log ((1 + t) / (1 + t * d1)) := by linarith
+    have hI_nn : 0 ≤ ∫ s in Ioc (0 : ℝ) w,
+        (sub.W s / sub.W w) ^ 2 * (1 / (1 + s)) * sourceSquare t s :=
+      setIntegral_nonneg measurableSet_Ioc fun s hs =>
+        mul_nonneg (mul_nonneg (sq_nonneg _) (div_nonneg zero_le_one (by linarith [hs.1])))
+          (hSourceNonneg t s)
+    have hsq := pow_le_pow_left₀ hg_pos.le (hgronwall_t t htMax) 2
+    rw [mul_pow, Real.sq_sqrt hI_nn, Real.sq_sqrt hden_pos.le] at hsq
+    have hdiv := (div_le_iff₀ hden_pos).mpr hsq
+    calc ENNReal.ofReal ((sub.u w / (1 + t) - D2 / (1 + t * D2)) ^ 2 /
+          (δ + Real.log ((1 + t) / (1 + t * d1))))
+        ≤ ENNReal.ofReal (∫ s in Ioc (0 : ℝ) w,
+            (sub.W s / sub.W w) ^ 2 * (1 / (1 + s)) * sourceSquare t s) :=
+          ENNReal.ofReal_le_ofReal hdiv
+      _ = ∫⁻ s in Ioc (0 : ℝ) w, ENNReal.ofReal ((sub.W s / sub.W w) ^ 2 * (1 / (1 + s)) *
+            sourceSquare t s) :=
+          ofReal_integral_eq_lintegral_ofReal (hA_int_s t htMax)
+            (ae_restrict_of_forall_mem measurableSet_Ioc fun s hs =>
+              mul_nonneg (mul_nonneg (sq_nonneg _) (div_nonneg zero_le_one (by linarith [hs.1])))
+                (hSourceNonneg t s))
+  -- Step 2: Tonelli + t-integration ∫₀^{T*} [A(t, s)] dt ≤ 1 - d(s)/(1 + T*)
+  have htonelli :
+      (∫⁻ t in Ioo (0 : ℝ) Ts,
+        ENNReal.ofReal ((sub.u w / (1 + t) - D2 / (1 + t * D2)) ^ 2 /
+          (δ + Real.log ((1 + t) / (1 + t * d1))))) ≤
+      ∫⁻ s in Ioc (0 : ℝ) w,
+        ENNReal.ofReal ((sub.W s / sub.W w) ^ 2 * (1 / (1 + s))) *
+          (∫⁻ t in Ioo (0 : ℝ) Ts, ENNReal.ofReal (sourceSquare t s)) := by
+    have h1 := setLIntegral_mono_ae' (μ := volume) measurableSet_Ioo (Eventually.of_forall hpt_t)
+    have hmeas : AEMeasurable (fun p : ℝ × ℝ =>
+        ENNReal.ofReal (((sub.W p.2 / sub.W w) ^ 2 * (1 / (1 + p.2))) *
+          sourceSquare p.1 p.2))
+        ((volume.restrict (Ioo (0 : ℝ) Ts)).prod (volume.restrict (Ioc (0 : ℝ) w))) :=
+      ENNReal.measurable_ofReal.comp_aemeasurable
+        ((hW_meas.comp_quasiMeasurePreserving Measure.quasiMeasurePreserving_snd).mul hSourceMeas.aemeasurable)
+    rw [lintegral_lintegral_swap hmeas] at h1
+    refine h1.trans (setLIntegral_mono_ae' measurableSet_Ioc (Eventually.of_forall fun s hs => ?_))
+    rw [← lintegral_const_mul' _ _ ENNReal.ofReal_ne_top]
+    refine setLIntegral_mono_ae' measurableSet_Ioo (Eventually.of_forall fun t _ => ?_)
+    rw [ENNReal.ofReal_mul (mul_nonneg (sq_nonneg _) (div_nonneg zero_le_one (by linarith [hs.1])))]
+  -- Step 3: Bound ∫⁻_{t ∈ (0, T*)} [A(t, s)] dt ≤ ofReal (1 - d(s) / (1 + T*))
+  have ht_int_le : ∀ s ∈ Ioc (0 : ℝ) w,
+      (∫⁻ t in Ioo (0 : ℝ) Ts, ENNReal.ofReal (sourceSquare t s)) ≤
+        ENNReal.ofReal (1 - dFn b c s / (1 + Ts)) := by
+    intro s hs
+    have hs0 : 0 < s := hs.1
+    rw [setLIntegral_congr Ioo_ae_eq_Ioc]
+    let εseq : ℕ → ℝ := fun j => Ts / ((j : ℝ) + 2)
+    have hε_mem : ∀ j, εseq j ∈ Ioo (0 : ℝ) Ts := fun j => by
+      refine ⟨div_pos hTs_pos (by positivity), ?_⟩
+      rw [div_lt_iff₀ (by positivity)]
+      have hj : (0 : ℝ) ≤ (j : ℝ) := Nat.cast_nonneg j
+      nlinarith
+    have hε_lim : Tendsto εseq atTop (𝓝[>] 0) :=
+      tendsto_nhdsWithin_of_tendsto_nhds_of_eventually_within _
+        (tendsto_const_nhds.div_atTop (tendsto_natCast_atTop_atTop.atTop_add tendsto_const_nhds))
+        (Eventually.of_forall fun j => (hε_mem j).1)
+    have hftc_t : ∀ ε ∈ Ioo (0 : ℝ) Ts,
+        ∫⁻ t in Ioc ε Ts, ENNReal.ofReal (sourceSquare t s) =
+          ENNReal.ofReal (m ε s - m Ts s) := by
+      intro ε hε
+      have hA_cont : ContinuousOn (fun τ => sourceSquare τ s) (Icc ε Ts) := by
+        intro τ hτ
+        have hτ0 : 0 < τ := lt_of_lt_of_le hε.1 hτ.1
+        have hd := continuousAt_deriv_fst_of_contDiffOn hmSmooth hτ0 hs0
+        have heq : (fun u => sourceSquare u s) =ᶠ[𝓝 τ]
+            (fun u => -deriv (fun v => m v s) u) := by
+          filter_upwards [eventually_gt_nhds hτ0] with u hu
+          rw [(hm_deriv_t u hu s hs0).deriv, neg_neg]
+        exact hd.neg.congr heq.symm |>.continuousWithinAt
+      have hftc := intervalIntegral.integral_eq_sub_of_hasDerivAt
+        (f := fun τ => -m τ s) (f' := fun τ => sourceSquare τ s)
+        (fun τ hτ => by
+          rw [uIcc_of_le hε.2.le] at hτ
+          convert (hm_deriv_t τ (lt_of_lt_of_le hε.1 hτ.1) s hs0).neg using 1
+          ring)
+        (ContinuousOn.intervalIntegrable (by rw [uIcc_of_le hε.2.le]; exact hA_cont))
+      rw [intervalIntegral.integral_of_le hε.2.le] at hftc
+      have hint := (hA_cont.integrableOn_Icc (μ := volume)).mono_set Ioc_subset_Icc_self
+      rw [← ofReal_integral_eq_lintegral_ofReal hint
+        (ae_restrict_of_forall_mem measurableSet_Ioc fun τ _ => hSourceNonneg τ s), hftc]
+      ring_nf
+    have hA_t_meas : AEMeasurable (fun τ => ENNReal.ofReal (sourceSquare τ s))
+        (volume.restrict (Ioi (0 : ℝ))) :=
+      (ENNReal.measurable_ofReal.comp
+        (hSourceMeas.comp (measurable_id.prodMk measurable_const))).aemeasurable
+    have hlim_int : Tendsto (fun j : ℕ => ∫⁻ t in Ioc (εseq j) Ts,
+        ENNReal.ofReal (sourceSquare t s)) atTop
+        (𝓝 (∫⁻ t in Ioc (0 : ℝ) Ts, ENNReal.ofReal (sourceSquare t s))) :=
+      tendsto_lintegral_Ioc_exhaust hTs_pos hA_t_meas
+    simp_rw [fun j => hftc_t (εseq j) (hε_mem j)] at hlim_int
+    have hlim_val : Tendsto (fun j => ENNReal.ofReal (m (εseq j) s - m Ts s)) atTop
+        (𝓝 (ENNReal.ofReal (m0 s - m Ts s))) :=
+      ENNReal.continuous_ofReal.continuousAt.tendsto.comp
+        (((hm_tendsto_t0 s hs0).comp hε_lim).sub tendsto_const_nhds)
+    rw [tendsto_nhds_unique hlim_int hlim_val]
+    refine ENNReal.ofReal_le_ofReal ?_
+    have hmax := hm_lower Ts hTs_pos s hs0
+    have hAtZero := hm0_le_one s hs0
+    change m0 s - m Ts s ≤ 1 - dFn b c s / (1 + Ts)
+    linarith
+  -- Step 4: Conclude by bounding W(s)/W(w) ≤ 1 on Ioc 0 w so the RHS is integrable
+  have hrhs_int : IntegrableOn (fun s => (sub.W s / sub.W w) ^ 2 * (1 / (1 + s)) *
+      (1 - dFn b c s / (1 + Ts))) (Ioc 0 w) volume := by
+    have hW_le1 : ∀ s ∈ Ioc (0 : ℝ) w, sub.W s / sub.W w ≤ 1 := by
+      intro s hs
+      unfold AdmissibleSubsolution.W
+      rw [div_le_one (Real.exp_pos _)]
+      refine Real.exp_le_exp.mpr ?_
+      exact setIntegral_mono_set hlam_int
+        (ae_restrict_of_forall_mem measurableSet_Ioc fun τ hτ =>
+          (lambdaPsi0_supergradient hb0 hb1 hc0 hc1 hτ.1.le (sub.u_gt_d τ hτ)).1)
+        (Eventually.of_forall (Ioc_subset_Ioc_right hs.2))
+    refine (integrableOn_const (hs := measure_Ioc_lt_top.ne) (C := (1 : ℝ))).mono' ?_ ?_
+    · have hm_d : Measurable (fun s : ℝ => 1 - dFn b c s / (1 + Ts)) := by
+        unfold dFn muFn
+        exact measurable_const.sub ((((measurable_const.add measurable_id).div
+          (measurable_const.add (measurable_id.mul measurable_const))).pow_const (-b)).div_const _)
+      exact (hW_meas.mul hm_d.aemeasurable).aestronglyMeasurable
+    · filter_upwards [ae_restrict_mem measurableSet_Ioc] with s hs
+      have h1 : 0 ≤ (sub.W s / sub.W w) ^ 2 := sq_nonneg _
+      have h2 : (sub.W s / sub.W w) ^ 2 ≤ 1 := by
+        have hpos : 0 ≤ sub.W s / sub.W w := div_nonneg (Real.exp_pos _).le (Real.exp_pos _).le
+        nlinarith [hW_le1 s hs]
+      have h3 : 0 ≤ 1 / (1 + s) := div_nonneg zero_le_one (by linarith [hs.1])
+      have h4 : 1 / (1 + s) ≤ 1 := div_le_one_of_le₀ (by linarith [hs.1]) (by linarith [hs.1])
+      have h5 : 0 ≤ 1 - dFn b c s / (1 + Ts) := by
+        have : dFn b c s / (1 + Ts) ≤ 1 :=
+          (div_le_one (by linarith)).mpr ((dFn_le_one hb0 hc0 hc1 hs.1.le).trans (by linarith))
+        linarith
+      have h6 : 1 - dFn b c s / (1 + Ts) ≤ 1 := by
+        linarith [div_nonneg (dFn_pos (b := b) hc1 hs.1.le).le (by linarith : 0 ≤ 1 + Ts)]
+      rw [Real.norm_of_nonneg (mul_nonneg (mul_nonneg h1 h3) h5)]
+      have h12 : (sub.W s / sub.W w) ^ 2 * (1 / (1 + s)) ≤ 1 := by nlinarith
+      nlinarith
+  calc (∫⁻ t in Ioo (0 : ℝ) Ts,
+        ENNReal.ofReal ((sub.u w / (1 + t) - D2 / (1 + t * D2)) ^ 2 /
+          (δ + Real.log ((1 + t) / (1 + t * d1)))))
+      ≤ ∫⁻ s in Ioc (0 : ℝ) w,
+          ENNReal.ofReal ((sub.W s / sub.W w) ^ 2 * (1 / (1 + s))) *
+            (∫⁻ t in Ioo (0 : ℝ) Ts, ENNReal.ofReal (sourceSquare t s)) := htonelli
+    _ ≤ ∫⁻ s in Ioc (0 : ℝ) w,
+          ENNReal.ofReal ((sub.W s / sub.W w) ^ 2 * (1 / (1 + s))) *
+            ENNReal.ofReal (1 - dFn b c s / (1 + Ts)) :=
+        setLIntegral_mono_ae' measurableSet_Ioc (Eventually.of_forall fun s hs => by
+          gcongr; exact ht_int_le s hs)
+    _ = ∫⁻ s in Ioc (0 : ℝ) w,
+          ENNReal.ofReal ((sub.W s / sub.W w) ^ 2 * (1 / (1 + s)) * (1 - dFn b c s / (1 + Ts))) := by
+        refine setLIntegral_congr_fun measurableSet_Ioc fun s hs => ?_
+        rw [← ENNReal.ofReal_mul (mul_nonneg (sq_nonneg _) (div_nonneg zero_le_one (by linarith [hs.1])))]
+    _ = ENNReal.ofReal (∫ s in Ioc (0 : ℝ) w,
+          (sub.W s / sub.W w) ^ 2 * (1 / (1 + s)) * (1 - dFn b c s / (1 + Ts))) :=
+        (ofReal_integral_eq_lintegral_ofReal hrhs_int
+          (ae_restrict_of_forall_mem measurableSet_Ioc fun s hs =>
+            mul_nonneg (mul_nonneg (sq_nonneg _) (div_nonneg zero_le_one (by linarith [hs.1])))
+              (by have : dFn b c s / (1 + Ts) ≤ 1 :=
+                    (div_le_one (by linarith)).mpr ((dFn_le_one hb0 hc0 hc1 hs.1.le).trans (by linarith))
+                  linarith))).symm
+
+/-- The previous conditional input form follows from the scalar integration lemma. -/
 theorem theorem4_part_a_gronwall_core {P N1 N2 : ℝ} {k n : ℕ}
     (hP : 0 < P) (hN1 : 0 < N1) (hN12 : N1 < N2) (hn : 0 < n) (hnk : n < k)
     {code : JsccCode 2 P (noisePair N1 N2) k n}
@@ -607,193 +832,26 @@ theorem theorem4_part_a_gronwall_core {P N1 N2 : ℝ} {k n : ℕ}
         (δ + Real.log ((1 + t) / (1 + t * d1))))) ≤
     ENNReal.ofReal (∫ s in Ioc (0 : ℝ) w,
       (sub.W s / sub.W w) ^ 2 * (1 / (1 + s)) * (1 - dFn b c s / (1 + Ts))) := by
-  have hk : 0 < k := lt_trans hn hnk
-  let b : ℝ := (n : ℝ) / (k : ℝ)
-  let c : ℝ := cParam P N1
-  let w : ℝ := wParam P N1 N2
-  let d1 : ℝ := p2pLimit P N1 b
-  let δ : ℝ := deltaExcess D1 d1
-  let Ts : ℝ := Tstar (sub.u w) D2
-  have hb0 : 0 < b := div_pos (Nat.cast_pos.mpr hn) (Nat.cast_pos.mpr hk)
-  have hb1 : b < 1 := (div_lt_one (Nat.cast_pos.mpr hk)).mpr (Nat.cast_lt.mpr hnk)
-  have hc0 : 0 < c := cParam_pos hP hN1
-  have hc1 : c < 1 := cParam_lt_one hP hN1
-  have hw : 0 < w := wParam_pos hP hN1 hN12
-  have hd1_pos : 0 < d1 := p2pLimit_pos hP hN1
-  have hd1_lt1 : d1 < 1 := p2pLimit_lt_one hP hN1 hb0
-  have hδ_nn : 0 ≤ δ := Real.log_nonneg ((one_le_div hd1_pos).mpr hD1_ge)
-  have huw_lt1 : sub.u w < 1 := sub.u_w_lt_one hP hN1 hN12 hb0 hb1 hD1_ge
-  have hTs_pos : 0 < Ts := Tstar_pos hD2_pos hD2_lt huw_lt1
-  -- Step 1: Pointwise square & divide by δ + log((1+t)/(1+t d1)) on t ∈ (0, T*)
-  have hpt_t : ∀ t ∈ Ioo (0 : ℝ) Ts,
-      ENNReal.ofReal ((sub.u w / (1 + t) - D2 / (1 + t * D2)) ^ 2 /
-        (δ + Real.log ((1 + t) / (1 + t * d1)))) ≤
-      ∫⁻ s in Ioc (0 : ℝ) w,
-        ENNReal.ofReal ((sub.W s / sub.W w) ^ 2 * (1 / (1 + s)) *
-          frobBracket M.prob' k (M.A t s)) := by
-    intro t ht
-    have hg_pos := comp_g_pos hD2_pos hD2_lt huw_lt1 ht.1.le ht.2
-    have hlog_pos := log_ratio_pos hd1_pos hd1_lt1 ht.1
-    have hden_pos : 0 < δ + Real.log ((1 + t) / (1 + t * d1)) := by linarith
-    have hI_nn : 0 ≤ ∫ s in Ioc (0 : ℝ) w,
-        (sub.W s / sub.W w) ^ 2 * (1 / (1 + s)) * frobBracket M.prob' k (M.A t s) :=
-      setIntegral_nonneg measurableSet_Ioc fun s hs =>
-        mul_nonneg (mul_nonneg (sq_nonneg _) (div_nonneg zero_le_one (by linarith [hs.1])))
-          (frobBracket_nonneg M.prob' k _)
-    have hsq := pow_le_pow_left₀ hg_pos.le (hgronwall_t t ht) 2
-    rw [mul_pow, Real.sq_sqrt hI_nn, Real.sq_sqrt hden_pos.le] at hsq
-    have hdiv := (div_le_iff₀ hden_pos).mpr hsq
-    calc ENNReal.ofReal ((sub.u w / (1 + t) - D2 / (1 + t * D2)) ^ 2 /
-          (δ + Real.log ((1 + t) / (1 + t * d1))))
-        ≤ ENNReal.ofReal (∫ s in Ioc (0 : ℝ) w,
-            (sub.W s / sub.W w) ^ 2 * (1 / (1 + s)) * frobBracket M.prob' k (M.A t s)) :=
-          ENNReal.ofReal_le_ofReal hdiv
-      _ = ∫⁻ s in Ioc (0 : ℝ) w, ENNReal.ofReal ((sub.W s / sub.W w) ^ 2 * (1 / (1 + s)) *
-            frobBracket M.prob' k (M.A t s)) :=
-          ofReal_integral_eq_lintegral_ofReal (hA_int_s t ht)
-            (ae_restrict_of_forall_mem measurableSet_Ioc fun s hs =>
-              mul_nonneg (mul_nonneg (sq_nonneg _) (div_nonneg zero_le_one (by linarith [hs.1])))
-                (frobBracket_nonneg M.prob' k _))
-  -- Step 2: Tonelli + t-integration ∫₀^{T*} [A(t, s)] dt ≤ 1 - d(s)/(1 + T*)
-  have htonelli :
-      (∫⁻ t in Ioo (0 : ℝ) Ts,
-        ENNReal.ofReal ((sub.u w / (1 + t) - D2 / (1 + t * D2)) ^ 2 /
-          (δ + Real.log ((1 + t) / (1 + t * d1))))) ≤
-      ∫⁻ s in Ioc (0 : ℝ) w,
-        ENNReal.ofReal ((sub.W s / sub.W w) ^ 2 * (1 / (1 + s))) *
-          (∫⁻ t in Ioo (0 : ℝ) Ts, ENNReal.ofReal (frobBracket M.prob' k (M.A t s))) := by
-    have h1 := setLIntegral_mono_ae' (μ := volume) measurableSet_Ioo (Eventually.of_forall hpt_t)
-    have hmeas : AEMeasurable (fun p : ℝ × ℝ =>
-        ENNReal.ofReal (((sub.W p.2 / sub.W w) ^ 2 * (1 / (1 + p.2))) *
-          frobBracket M.prob' k (M.A p.1 p.2)))
-        ((volume.restrict (Ioo (0 : ℝ) Ts)).prod (volume.restrict (Ioc (0 : ℝ) w))) :=
-      (ENNReal.measurable_ofReal.comp ((hW_meas.comp measurable_snd).mul M.A_frob_meas)).aemeasurable
-    rw [lintegral_lintegral_swap hmeas] at h1
-    refine h1.trans (setLIntegral_mono_ae' measurableSet_Ioc (Eventually.of_forall fun s hs => ?_))
-    rw [← lintegral_const_mul' _ _ ENNReal.ofReal_ne_top]
-    refine setLIntegral_mono_ae' measurableSet_Ioo (Eventually.of_forall fun t _ => ?_)
-    rw [ENNReal.ofReal_mul (mul_nonneg (sq_nonneg _) (div_nonneg zero_le_one (by linarith [hs.1])))]
-  -- Step 3: Bound ∫⁻_{t ∈ (0, T*)} [A(t, s)] dt ≤ ofReal (1 - d(s) / (1 + T*))
-  have ht_int_le : ∀ s ∈ Ioc (0 : ℝ) w,
-      (∫⁻ t in Ioo (0 : ℝ) Ts, ENNReal.ofReal (frobBracket M.prob' k (M.A t s))) ≤
-        ENNReal.ofReal (1 - dFn b c s / (1 + Ts)) := by
-    intro s hs
-    have hs0 : 0 < s := hs.1
-    rw [setLIntegral_congr Ioo_ae_eq_Ioc]
-    let εseq : ℕ → ℝ := fun j => Ts / ((j : ℝ) + 2)
-    have hε_mem : ∀ j, εseq j ∈ Ioo (0 : ℝ) Ts := fun j => by
-      refine ⟨div_pos hTs_pos (by positivity), ?_⟩
-      rw [div_lt_iff₀ (by positivity)]
-      have hj : (0 : ℝ) ≤ (j : ℝ) := Nat.cast_nonneg j
-      nlinarith
-    have hε_lim : Tendsto εseq atTop (𝓝[>] 0) :=
-      tendsto_nhdsWithin_of_tendsto_nhds_of_eventually_within _
-        (tendsto_const_nhds.div_atTop (tendsto_natCast_atTop_atTop.atTop_add tendsto_const_nhds))
-        (Eventually.of_forall fun j => (hε_mem j).1)
-    have hftc_t : ∀ ε ∈ Ioo (0 : ℝ) Ts,
-        ∫⁻ t in Ioc ε Ts, ENNReal.ofReal (frobBracket M.prob' k (M.A t s)) =
-          ENNReal.ofReal (M.m ε s - M.m Ts s) := by
-      intro ε hε
-      have hA_cont : ContinuousOn (fun τ => frobBracket M.prob' k (M.A τ s)) (Icc ε Ts) := by
-        intro τ hτ
-        have hτ0 : 0 < τ := lt_of_lt_of_le hε.1 hτ.1
-        have hd := continuousAt_deriv_fst_of_contDiffOn M.m_smooth hτ0 hs0
-        have heq : (fun u => frobBracket M.prob' k (M.A u s)) =ᶠ[𝓝 τ]
-            (fun u => -deriv (fun v => M.m v s) u) := by
-          filter_upwards [eventually_gt_nhds hτ0] with u hu
-          rw [(hm_deriv_t u hu s hs0).deriv, neg_neg]
-        exact hd.neg.congr heq.symm |>.continuousWithinAt
-      have hftc := intervalIntegral.integral_eq_sub_of_hasDerivAt
-        (f := fun τ => -M.m τ s) (f' := fun τ => frobBracket M.prob' k (M.A τ s))
-        (fun τ hτ => by
-          rw [uIcc_of_le hε.2.le] at hτ
-          convert (hm_deriv_t τ (lt_of_lt_of_le hε.1 hτ.1) s hs0).neg using 1
-          ring)
-        (ContinuousOn.intervalIntegrable (by rw [uIcc_of_le hε.2.le]; exact hA_cont))
-      rw [intervalIntegral.integral_of_le hε.2.le] at hftc
-      have hint := (hA_cont.integrableOn_Icc (μ := volume)).mono_set Ioc_subset_Icc_self
-      rw [← ofReal_integral_eq_lintegral_ofReal hint
-        (ae_restrict_of_forall_mem measurableSet_Ioc fun _ _ => frobBracket_nonneg M.prob' k _), hftc]
-      ring_nf
-    have hA_t_meas : AEMeasurable (fun τ => ENNReal.ofReal (frobBracket M.prob' k (M.A τ s)))
-        (volume.restrict (Ioi (0 : ℝ))) :=
-      (ENNReal.measurable_ofReal.comp
-        (M.A_frob_meas.comp (measurable_id.prodMk measurable_const))).aemeasurable
-    have hlim_int : Tendsto (fun j : ℕ => ∫⁻ t in Ioc (εseq j) Ts,
-        ENNReal.ofReal (frobBracket M.prob' k (M.A t s))) atTop
-        (𝓝 (∫⁻ t in Ioc (0 : ℝ) Ts, ENNReal.ofReal (frobBracket M.prob' k (M.A t s)))) :=
-      tendsto_lintegral_Ioc_exhaust hTs_pos hA_t_meas
-    simp_rw [fun j => hftc_t (εseq j) (hε_mem j)] at hlim_int
-    have hlim_val : Tendsto (fun j => ENNReal.ofReal (M.m (εseq j) s - M.m Ts s)) atTop
-        (𝓝 (ENNReal.ofReal (M.m0 s - M.m Ts s))) :=
-      ENNReal.continuous_ofReal.continuousAt.tendsto.comp
-        (((M.m_tendsto_t0 s hs0).comp hε_lim).sub tendsto_const_nhds)
-    rw [tendsto_nhds_unique hlim_int hlim_val]
-    refine ENNReal.ofReal_le_ofReal ?_
+  let b := (n : ℝ) / (k : ℝ)
+  let c := cParam P N1
+  have hm_lower (t : ℝ) (ht : 0 < t) (s : ℝ) (hs : 0 < s) :
+      dFn b c s / (1 + t) ≤ M.m t s := by
     have hm0_nn : 0 ≤ M.m0 s := by
-      refine ge_of_tendsto (M.m_tendsto_t0 s hs0) (eventually_nhdsWithin_of_forall fun τ hτ => ?_)
+      refine ge_of_tendsto (M.m_tendsto_t0 s hs) (eventually_nhdsWithin_of_forall fun τ hτ => ?_)
       refine div_nonneg (integral_nonneg_of_ae ?_) (Nat.cast_nonneg k)
-      exact (M.A_posDef τ hτ s hs0).mono fun _ hA => posSemidef_trace_nonneg hA.posSemidef
-    have hmax := M.m_ge_maxent Ts hTs_pos s hs0
-    have hsub := sub_div_le_at_one hm0_nn (M.m0_le_one s hs0) (dFn_pos (b := b) hc1 hs0.le) hTs_pos
-    unfold DualSnrModel.m
-    linarith
-  -- Step 4: Conclude by bounding W(s)/W(w) ≤ 1 on Ioc 0 w so the RHS is integrable
-  have hrhs_int : IntegrableOn (fun s => (sub.W s / sub.W w) ^ 2 * (1 / (1 + s)) *
-      (1 - dFn b c s / (1 + Ts))) (Ioc 0 w) volume := by
-    have hW_le1 : ∀ s ∈ Ioc (0 : ℝ) w, sub.W s / sub.W w ≤ 1 := by
-      intro s hs
-      unfold AdmissibleSubsolution.W
-      rw [div_le_one (Real.exp_pos _)]
-      refine Real.exp_le_exp.mpr ?_
-      exact setIntegral_mono_set hlam_int
-        (ae_restrict_of_forall_mem measurableSet_Ioc fun τ hτ =>
-          (lambdaPsi0_supergradient hb0 hb1 hc0 hc1 hτ.1.le (sub.u_gt_d τ hτ)).1)
-        (Eventually.of_forall (Ioc_subset_Ioc_right hs.2))
-    refine (integrableOn_const (hs := measure_Ioc_lt_top.ne) (C := (1 : ℝ))).mono' ?_ ?_
-    · have hm_d : Measurable (fun s : ℝ => 1 - dFn b c s / (1 + Ts)) := by
-        unfold dFn muFn
-        exact measurable_const.sub ((((measurable_const.add measurable_id).div
-          (measurable_const.add (measurable_id.mul measurable_const))).pow_const (-b)).div_const _)
-      exact (hW_meas.mul hm_d).aestronglyMeasurable
-    · filter_upwards [ae_restrict_mem measurableSet_Ioc] with s hs
-      have h1 : 0 ≤ (sub.W s / sub.W w) ^ 2 := sq_nonneg _
-      have h2 : (sub.W s / sub.W w) ^ 2 ≤ 1 := by
-        have hpos : 0 ≤ sub.W s / sub.W w := div_nonneg (Real.exp_pos _).le (Real.exp_pos _).le
-        nlinarith [hW_le1 s hs]
-      have h3 : 0 ≤ 1 / (1 + s) := div_nonneg zero_le_one (by linarith [hs.1])
-      have h4 : 1 / (1 + s) ≤ 1 := div_le_one_of_le₀ (by linarith [hs.1]) (by linarith [hs.1])
-      have h5 : 0 ≤ 1 - dFn b c s / (1 + Ts) := by
-        have : dFn b c s / (1 + Ts) ≤ 1 :=
-          (div_le_one (by linarith)).mpr ((dFn_le_one hb0 hc0 hc1 hs.1.le).trans (by linarith))
-        linarith
-      have h6 : 1 - dFn b c s / (1 + Ts) ≤ 1 := by
-        linarith [div_nonneg (dFn_pos (b := b) hc1 hs.1.le).le (by linarith : 0 ≤ 1 + Ts)]
-      rw [Real.norm_of_nonneg (mul_nonneg (mul_nonneg h1 h3) h5)]
-      have h12 : (sub.W s / sub.W w) ^ 2 * (1 / (1 + s)) ≤ 1 := by nlinarith
-      nlinarith
-  calc (∫⁻ t in Ioo (0 : ℝ) Ts,
-        ENNReal.ofReal ((sub.u w / (1 + t) - D2 / (1 + t * D2)) ^ 2 /
-          (δ + Real.log ((1 + t) / (1 + t * d1)))))
-      ≤ ∫⁻ s in Ioc (0 : ℝ) w,
-          ENNReal.ofReal ((sub.W s / sub.W w) ^ 2 * (1 / (1 + s))) *
-            (∫⁻ t in Ioo (0 : ℝ) Ts, ENNReal.ofReal (frobBracket M.prob' k (M.A t s))) := htonelli
-    _ ≤ ∫⁻ s in Ioc (0 : ℝ) w,
-          ENNReal.ofReal ((sub.W s / sub.W w) ^ 2 * (1 / (1 + s))) *
-            ENNReal.ofReal (1 - dFn b c s / (1 + Ts)) :=
-        setLIntegral_mono_ae' measurableSet_Ioc (Eventually.of_forall fun s hs => by
-          gcongr; exact ht_int_le s hs)
-    _ = ∫⁻ s in Ioc (0 : ℝ) w,
-          ENNReal.ofReal ((sub.W s / sub.W w) ^ 2 * (1 / (1 + s)) * (1 - dFn b c s / (1 + Ts))) := by
-        refine setLIntegral_congr_fun measurableSet_Ioc fun s hs => ?_
-        rw [← ENNReal.ofReal_mul (mul_nonneg (sq_nonneg _) (div_nonneg zero_le_one (by linarith [hs.1])))]
-    _ = ENNReal.ofReal (∫ s in Ioc (0 : ℝ) w,
-          (sub.W s / sub.W w) ^ 2 * (1 / (1 + s)) * (1 - dFn b c s / (1 + Ts))) :=
-        (ofReal_integral_eq_lintegral_ofReal hrhs_int
-          (ae_restrict_of_forall_mem measurableSet_Ioc fun s hs =>
-            mul_nonneg (mul_nonneg (sq_nonneg _) (div_nonneg zero_le_one (by linarith [hs.1])))
-              (by have : dFn b c s / (1 + Ts) ≤ 1 :=
-                    (div_le_one (by linarith)).mpr ((dFn_le_one hb0 hc0 hc1 hs.1.le).trans (by linarith))
-                  linarith))).symm
+      exact (M.A_posDef τ hτ s hs).mono fun _ hA => posSemidef_trace_nonneg hA.posSemidef
+    have hden : 0 < 1 + t * M.m0 s := by positivity
+    have hdenLe : 1 + t * M.m0 s ≤ 1 + t := by
+      linarith only [mul_le_mul_of_nonneg_left (M.m0_le_one s hs) ht.le]
+    exact (div_le_div_of_nonneg_left (dFn_pos (cParam_lt_one hP hN1) hs.le).le hden hdenLe).trans
+      (M.m_ge_maxent t ht s hs)
+  exact compressionFiniteBound_of_gronwall hP hN1 hN12 hn hnk M.m
+    (fun t s => frobBracket M.prob' k (M.A t s)) M.m0 (M.m_smooth.of_le le_top) hm_deriv_t
+    (fun _ _ => frobBracket_nonneg _ _ _) M.A_frob_meas M.m_tendsto_t0 M.m0_le_one hm_lower
+    hD1_ge sub hlam_int hD2_pos hD2_lt _
+    (Tstar_pos hD2_pos hD2_lt (sub.u_w_lt_one hP hN1 hN12
+      (div_pos (Nat.cast_pos.mpr hn) (Nat.cast_pos.mpr (hn.trans hnk)))
+      ((div_lt_one (Nat.cast_pos.mpr (hn.trans hnk))).mpr (Nat.cast_lt.mpr hnk)) hD1_ge))
+    le_rfl hgronwall_t hW_meas.aemeasurable hA_int_s
 
 end InfoTheory.PaperProofs.GaussianSourceBcBandwidthMismatch

@@ -66,14 +66,11 @@ theorem lem_cert_dual_item1 :
   unfold G0_zero_val rho0 a2Param a3Param b2Param
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> norm_num
 
-/-- Interface packaging Lemma 1 Items 1–4 for the continuous Hankel pair `(H, h)`.
-Item 1 is proved analytically in `lem_cert_dual_item1`; Items 2–4 (Cert 1, Cert 2, Cert 3)
-are explicitly certified by exact rational interval arithmetic in 148 boxes in
-`code/verify_certificates.py`. -/
+/-- Lemma 1, Items 2–4 (Cert 1, Cert 2, Cert 3) for the continuous Hankel pair `(H, h)`, in the
+form used by Theorem 2. They are certified by exact rational interval arithmetic in 148 boxes in
+`code/verify_certificates.py` and are not proved in Lean. Item 1, the values `H(0)` and `h(0)`
+of the integrals, is proved in `lem_cert_dual_item1_integrals`. -/
 structure CertDualBoxes (H h : ℝ → ℝ) : Prop where
-  H_zero : H 0 = H0_val
-  h_zero : h 0 = h0_val
-  H_nonneg : ∀ v, 0 ≤ H v
   cert1_neg : ∀ u, 1 ≤ u → u ≤ 1.45 → h u / h 0 ≤ -(3.8e-4 : ℝ)
   cert2_mono : ∀ v₁ v₂, 0 ≤ v₁ → v₁ ≤ v₂ → v₂ ≤ 2.3 → H v₂ ≤ H v₁
   cert2_margin : (37 / 100 : ℝ) < H 2 / H 0

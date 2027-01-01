@@ -15,6 +15,7 @@ import InfoTheory.PaperProofs.QldpcOptimalWeightSingleShotThresholdsSupport.Abel
 import InfoTheory.PaperProofs.QldpcOptimalWeightSingleShotThresholdsSupport.HgpAbelConfinement
 import InfoTheory.PaperProofs.QldpcOptimalWeightSingleShotThresholdsSupport.HgpAbelSsf
 import InfoTheory.PaperProofs.QldpcOptimalWeightSingleShotThresholdsSupport.ConfigModelExpander
+import InfoTheory.PaperProofs.QldpcOptimalWeightSingleShotThresholdsSupport.ConfigModelLimit
 import InfoTheory.PaperProofs.QldpcOptimalWeightSingleShotThresholdsSupport.ExpanderConvexity
 import InfoTheory.PaperProofs.QldpcOptimalWeightSingleShotThresholdsSupport.FtqcBarriers
 
@@ -65,7 +66,10 @@ covering all 11 numbered results:
   `AbelExpanders.cQuadConsec_attained`, `AbelExpanders.abel_summation_prefix`,
   `AbelExpanders.abel_summation_repeat_bound`, `AbelExpanders.abel_confinement_from_partition`,
   `AbelExpanders.distance_ge_floor_add_one`, `AbelExpanders.abel_ssf_intermediate_and_termination`,
-  `AbelExpanders.abel_ssf_intermediate_weight`, `AbelExpanders.config_model_small_size_bound`
+  `AbelExpanders.abel_ssf_intermediate_weight`, `AbelExpanders.config_model_small_size_bound`;
+  part (c) for all large `u`: `ConfigModelLimit.tendsto_union_bound`,
+  `ConfigModelLimit.thm6c_expanders_exist` (simplicity of a random pairing is the cited
+  hypothesis `ConfigModelLimit.SimplePairingLimit`, Bollobás 1980 and McKay 1985)
 - **Theorem 7 (`thm:certified-thresholds`):**
   Exact integer weight-reduction constants certified in Lean by
   `Weight5Reduction.thm7c_wr56_exact_constants`; 450-digit directed-rounding transcendental
@@ -234,6 +238,8 @@ run_cmd
       ``ConfigModelExpander.config_model_linear_size_term_le,
       ``ConfigModelExpander.exists_simple_good_pairing,
       ``ConfigModelExpander.simplePairingToExpander,
+      ``ConfigModelLimit.tendsto_union_bound,
+      ``ConfigModelLimit.thm6c_expanders_exist,
       -- Theorem 8 (end-to-end FanInCircuit, actual stabilizer depolarizing coupling, chain rule & disjoint volume)
       ``FtqcBarriers.FanInCircuit.lightCone_card_le,
       ``FtqcBarriers.readout_depth_ge_ceil_log,

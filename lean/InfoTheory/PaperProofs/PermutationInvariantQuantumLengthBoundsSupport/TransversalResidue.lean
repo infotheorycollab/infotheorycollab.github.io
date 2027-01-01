@@ -53,6 +53,14 @@ lemma shiftElem_pos {n w s : ℕ} (h : w + s ≤ n) : 0 < shiftElem n w s :=
 lemma shiftElem_sq {n w s : ℕ} (_h : w + s ≤ n) : shiftElem n w s ^ 2 = shiftElemSq n w s :=
   Real.sq_sqrt (shiftElemSq_pos _h).le
 
+/-- Matrix element of `J₊ˢ Wʳ` in the Dicke basis. -/
+def collectiveShift {n : ℕ} (x y : Fin (n + 1) → ℂ) (s r : ℕ) : ℂ :=
+  ∑ w : Fin (n + 1),
+    (if h : w.val + s ≤ n then
+      star (y ⟨w.val + s, by omega⟩) * x w * (shiftElem n w.val s : ℂ) *
+        ((w.val : ℝ) : ℂ) ^ r
+    else 0)
+
 /-- A PI `((n, 2, d))` code in the diagonalized transversal-gate basis (`U = diag(1, ζ)`
 with residue period `N` and shift `a`, `0 < a < N / 2`).
 `x, y : Fin (n + 1) → ℂ` are the Dicke amplitudes of `|0_L⟩, |1_L⟩`, with
@@ -81,6 +89,38 @@ structure ResiduePICode (n d N a : ℕ) where
       (if h : w.val + s ≤ n then
         star (x ⟨w.val + s, by omega⟩) * y w * (shiftElem n w.val s : ℂ) * ((w.val : ℝ) : ℂ) ^ r
       else 0) = 0
+
+  shift_diag_period : ∀ s r : ℕ, 1 ≤ s → s + r < d → N ∣ s →
+    collectiveShift x x s r = collectiveShift y y s r
+
+private lemma same_residue_shift_zero {n N b s r : ℕ} {x : Fin (n + 1) → ℂ}
+    (hx : ∀ w, x w ≠ 0 → w.val % N = b) (hs : ¬ N ∣ s) :
+    collectiveShift x x s r = 0 := by
+  unfold collectiveShift
+  refine Finset.sum_eq_zero fun w _ => ?_
+  split_ifs with hw
+  · by_cases h1 : x w = 0
+    · simp [h1]
+    · by_cases h2 : x ⟨w.val + s, by omega⟩ = 0
+      · simp [h2]
+      · have heq : (w.val + s) % N = w.val % N := (hx _ h2).trans (hx _ h1).symm
+        exact (hs (Nat.add_modEq_left_iff.mp heq)).elim
+  · rfl
+
+/-- The two diagonal entries agree for every collective shift of degree below the distance.
+If the shift does not preserve a residue class, both entries vanish. -/
+lemma ResiduePICode.shift_diag {n d N a : ℕ} (C : ResiduePICode n d N a)
+    {s r : ℕ} (hs : 1 ≤ s) (hsr : s + r < d) :
+    collectiveShift C.x C.x s r = collectiveShift C.y C.y s r := by
+  by_cases hperiod : N ∣ s
+  · exact C.shift_diag_period s r hs hsr hperiod
+  · rw [same_residue_shift_zero C.supp_x hperiod, same_residue_shift_zero C.supp_y hperiod]
+
+/-- When `d ≤ N`, the extra diagonal shift constraints are vacuous. -/
+lemma no_positive_period_below_distance {d N s r : ℕ} (hd : d ≤ N)
+    (hs : 1 ≤ s) (hsr : s + r < d) (hperiod : N ∣ s) : False := by
+  have hle := Nat.le_of_dvd (by omega : 0 < s) hperiod
+  omega
 
 /-- Dicke probabilities `p_w = |x_w|^2` and `q_w = |y_w|^2`. -/
 def ResiduePICode.p {n d N a : ℕ} (C : ResiduePICode n d N a) (w : Fin (n + 1)) : ℝ :=
@@ -1552,6 +1592,9 @@ theorem lem_residue_part1_lagrange {t N a : ℕ} (ht : 1 ≤ t) (ha_ge : 2 * t +
       rw [← h0, div_self hZ_pos.ne']
     moments := fun r hr => by
       rw [hsum_x (fun w => (w : ℝ) ^ r), hsum_y (fun w => (w : ℝ) ^ r), hmom_u r hr]
+    shift_diag_period := fun s r hs hsr hperiod =>
+      (no_positive_period_below_distance (by omega : 2 * t + 1 ≤ N)
+        hs hsr hperiod).elim
     shift_xy := fun s r hs hsr => by
       refine Finset.sum_eq_zero fun w _ => ?_
       split_ifs with hw
