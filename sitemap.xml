@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://infotheorycollab.github.io/</loc><lastmod>2027-01-01T11:58:29-08:00</lastmod></url>
+  <url><loc>https://infotheorycollab.github.io/</loc><lastmod>2027-01-01T12:10:02-08:00</lastmod></url>
   <url><loc>https://infotheorycollab.github.io/papers/algebraic-linear-codes-hulls-spectra-survey.html</loc><lastmod>2027-01-01T11:29:29-08:00</lastmod></url>
   <url><loc>https://infotheorycollab.github.io/papers/bipartite-unitary-knitting-communication.html</loc><lastmod>2027-01-01T10:40:55-08:00</lastmod></url>
   <url><loc>https://infotheorycollab.github.io/papers/deletion-edit-function-sequence-codes-survey.html</loc><lastmod>2027-01-01T10:25:47-08:00</lastmod></url>
   <url><loc>https://infotheorycollab.github.io/papers/entropic-functional-inequalities-survey.html</loc><lastmod>2027-01-01T10:38:16-08:00</lastmod></url>
+  <url><loc>https://infotheorycollab.github.io/papers/four-source-entropy-binning.html</loc><lastmod>2027-01-01T12:04:16-08:00</lastmod></url>
   <url><loc>https://infotheorycollab.github.io/papers/hierarchical-secure-aggregation-dropouts.html</loc><lastmod>2027-01-01T09:39:15-08:00</lastmod></url>
   <url><loc>https://infotheorycollab.github.io/papers/llms-discrete-diffusion-generative-it-survey.html</loc><lastmod>2027-01-01T10:38:16-08:00</lastmod></url>
   <url><loc>https://infotheorycollab.github.io/papers/mds-convertible-codes-general-bandwidth.html</loc><lastmod>2027-01-01T10:54:36-08:00</lastmod></url>
@@ -309,26 +310,25 @@
   <url><loc>https://infotheorycollab.github.io/papers/zero-error-broadcast-c5.html</loc><lastmod>2026-12-29T23:19:48-08:00</lastmod></url>
   <url><loc>https://infotheorycollab.github.io/papers/zero-error-feedback-variable-length.html</loc><lastmod>2026-12-29T23:19:48-08:00</lastmod></url>
   <url><loc>https://infotheorycollab.github.io/papers/composite-quantum-strong-converse-exponent.html</loc><lastmod>2027-01-01T10:40:36-08:00</lastmod></url>
+  <url><loc>https://infotheorycollab.github.io/papers/continual-age-dependent-dp-tradeoff.html</loc><lastmod>2027-01-01T12:08:20-08:00</lastmod></url>
   <url><loc>https://infotheorycollab.github.io/papers/dna-random-access-sharp-bounds.html</loc><lastmod>2027-01-01T11:43:47-08:00</lastmod></url>
-  <url><loc>https://infotheorycollab.github.io/papers/four-source-entropy-binning.html</loc><lastmod>2027-01-01T11:58:29-08:00</lastmod></url>
+  <url><loc>https://infotheorycollab.github.io/papers/f-divergence-sdpi-complete-characterization.html</loc><lastmod>2027-01-01T12:06:18-08:00</lastmod></url>
+  <url><loc>https://infotheorycollab.github.io/papers/finite-length-distribution-matching-complexity.html</loc><lastmod>2027-01-01T12:10:02-08:00</lastmod></url>
   <url><loc>https://infotheorycollab.github.io/papers/gaussian-source-bc-bandwidth-mismatch.html</loc><lastmod>2027-01-01T11:03:04-08:00</lastmod></url>
   <url><loc>https://infotheorycollab.github.io/papers/low-rank-trace-distance-subtomography.html</loc><lastmod>2027-01-01T11:33:12-08:00</lastmod></url>
   <url><loc>https://infotheorycollab.github.io/papers/monostatic-isac-finite-coherence-tradeoff.html</loc><lastmod>2027-01-01T11:34:15-08:00</lastmod></url>
-  <url><loc>https://infotheorycollab.github.io/papers/permutation-invariant-quantum-length-bounds.html</loc><lastmod>2027-01-01T11:57:16-08:00</lastmod></url>
+  <url><loc>https://infotheorycollab.github.io/papers/permutation-invariant-quantum-length-bounds.html</loc><lastmod>2027-01-01T12:08:39-08:00</lastmod></url>
   <url><loc>https://infotheorycollab.github.io/papers/phase-retrieval-lattice-converse.html</loc><lastmod>2027-01-01T11:03:04-08:00</lastmod></url>
   <url><loc>https://infotheorycollab.github.io/papers/qldpc-optimal-weight-single-shot-thresholds.html</loc><lastmod>2027-01-01T11:33:29-08:00</lastmod></url>
   <url><loc>https://infotheorycollab.github.io/papers/quantum-mds-length-geometry-bounds.html</loc><lastmod>2027-01-01T10:40:36-08:00</lastmod></url>
-  <url><loc>https://infotheorycollab.github.io/papers/quantum-relative-entropy-optimal-complexity.html</loc><lastmod>2027-01-01T11:03:04-08:00</lastmod></url>
+  <url><loc>https://infotheorycollab.github.io/papers/quantum-relative-entropy-optimal-complexity.html</loc><lastmod>2027-01-01T12:08:16-08:00</lastmod></url>
   <url><loc>https://infotheorycollab.github.io/papers/sharp-complexity-pure-pf-ode.html</loc><lastmod>2027-01-01T11:33:52-08:00</lastmod></url>
   <url><loc>https://infotheorycollab.github.io/papers/time-optimal-quantum-entropy-estimation.html</loc><lastmod>2027-01-01T11:42:58-08:00</lastmod></url>
   <url><loc>https://infotheorycollab.github.io/papers/higher-genus-mds-ag-lengths.html</loc><lastmod>2026-12-30T14:48:23-08:00</lastmod></url>
   <url><loc>https://infotheorycollab.github.io/papers/binary-isi-capacity-bounds.html</loc><lastmod>2026-12-29T23:19:48-08:00</lastmod></url>
   <url><loc>https://infotheorycollab.github.io/papers/byzantine-secure-aggregation-rate-region.html</loc><lastmod>2026-12-29T23:19:48-08:00</lastmod></url>
   <url><loc>https://infotheorycollab.github.io/papers/classical-capacity-additivity-bounds.html</loc><lastmod>2026-12-29T23:19:48-08:00</lastmod></url>
-  <url><loc>https://infotheorycollab.github.io/papers/continual-age-dependent-dp-tradeoff.html</loc><lastmod>2026-12-29T23:19:48-08:00</lastmod></url>
   <url><loc>https://infotheorycollab.github.io/papers/entangled-quantum-covert-capacity.html</loc><lastmod>2026-12-29T23:19:48-08:00</lastmod></url>
-  <url><loc>https://infotheorycollab.github.io/papers/f-divergence-sdpi-complete-characterization.html</loc><lastmod>2026-12-29T23:19:48-08:00</lastmod></url>
-  <url><loc>https://infotheorycollab.github.io/papers/finite-length-distribution-matching-complexity.html</loc><lastmod>2026-12-29T23:19:48-08:00</lastmod></url>
   <url><loc>https://infotheorycollab.github.io/papers/galois-hull-code-equivalence.html</loc><lastmod>2026-12-29T23:19:48-08:00</lastmod></url>
   <url><loc>https://infotheorycollab.github.io/papers/gaussian-wiretap-helper-jammer.html</loc><lastmod>2026-12-29T23:19:48-08:00</lastmod></url>
   <url><loc>https://infotheorycollab.github.io/papers/hidden-markov-transcendence.html</loc><lastmod>2026-12-29T23:19:48-08:00</lastmod></url>
