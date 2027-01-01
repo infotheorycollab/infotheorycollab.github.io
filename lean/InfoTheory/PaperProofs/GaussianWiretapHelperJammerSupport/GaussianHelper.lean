@@ -578,18 +578,21 @@ theorem theorem3_Gu_sup_bound {w τ : ℝ}
     dsimp [C_G2]
     linarith [hG_bound, hgap_ge, hL1u, hcs1, hcs2, hsq_nn]
 
-/-- **Theorem 3(2) Converse**: For `P, Q > 0`, `τ ∈ (0, 1)`, as `u ↓ 0`:
-`∃ u₀ > 0, C_G2 ≥ 0` such that for all `u ∈ (0, u₀]`,
-`C_G_weak(-u) ≤ (V / (2 D)) u² (1 - ((1 - w)/2 + (1 + w) c) u + C_G2 u²)`. -/
-theorem theorem3_part2_converse {M : WiretapHelperModel} (hSato : SatoFanoInput M)
-    {P Q τ : ℝ} (hP : 0 < P) (hQ : 0 < Q) (hτ0 : 0 < τ) (hτ1 : τ < 1) :
+/-- The parallel scalar channel rates are uniformly bounded by the upper expansion
+in Theorem 3(2) under the two average power budgets. -/
+theorem theorem3_part2_allocation_bound {P Q τ : ℝ}
+    (hP : 0 < P) (hQ : 0 < Q) (hτ0 : 0 < τ) (hτ1 : τ < 1) :
     let V := V_param P Q
     let w := w_param P Q
     let D := D_param τ
     let c := c_param τ
-    ∃ (u₀ C_G2 : ℝ), 0 < u₀ ∧ 0 ≤ C_G2 ∧ ∀ u : ℝ, 0 < u → u ≤ u₀ →
-      M.C_G_weak P Q τ (-u) ≤
-        (V / (2 * D)) * u ^ 2 * (1 - ((1 - w) / 2 + (1 + w) * c) * u + C_G2 * u ^ 2) := by
+    ∃ (u₀ K : ℝ), 0 < u₀ ∧ 0 ≤ K ∧ ∀ u : ℝ, 0 < u → u ≤ u₀ →
+      let bound := (V / (2 * D)) * u ^ 2 * (1 - ((1 - w) / 2 + (1 + w) * c) * u + K * u ^ 2)
+      0 ≤ bound ∧ ∀ (n : ℕ) (p q : Fin n → ℝ), 0 < n →
+        (∀ i, 0 ≤ p i) → (∀ i, 0 ≤ q i) →
+        (∑ i, p i) / (n : ℝ) ≤ P → (∑ i, q i) / (n : ℝ) ≤ Q →
+        (1 / (n : ℝ)) * ∑ i : Fin n,
+          max (C (p i / (1 + (1 + -u) ^ 2 * q i)) - C (p i / (τ ^ 2 + q i))) 0 ≤ bound := by
   intro V w D c
   have hw0 : 0 < w := w_pos hP hQ
   have hw1 : w < 1 := w_lt_one hP hQ
@@ -626,10 +629,11 @@ theorem theorem3_part2_converse {M : WiretapHelperModel} (hSato : SatoFanoInput 
       have h1 : 0 ≤ (u ^ 2 / D) * G_u w D c u 1 (1 - w) := by rw [← hid]; positivity
       exact nonneg_of_mul_nonneg_right h1 (by positivity)
     exact hG_nn.trans h1
-  apply le_of_forall_pos_le_add
-  intro ε hε
-  obtain ⟨n, p, q, hn, hp0, hq0, hpAvg, hqAvg, hbound⟩ :=
-    hSato.gaussian_helper_parallel hP hQ hτ0 hτ1 hε (d := -u)
+  intro bound
+  have hBound : bound = (V / (2 * D)) * u ^ 2 * U_bound := rfl
+  refine ⟨by rw [hBound]; positivity, ?_⟩
+  intro n p q hn hp0 hq0 hpAvg hqAvg
+  rw [hBound]
   have hn_pos : (0 : ℝ) < (n : ℝ) := Nat.cast_pos.mpr hn
   -- Per-coordinate bound: [C(p_i/B_i) - C(p_i/T_i)]_+ ≤ (u² / (2 D)) * U_bound * W_i
   have hcoord : ∀ i : Fin n,
@@ -710,7 +714,26 @@ theorem theorem3_part2_converse {M : WiretapHelperModel} (hSato : SatoFanoInput 
         ((u ^ 2 / (2 * D)) * U_bound) * V :=
       mul_le_mul_of_nonneg_left hW_avg (by positivity)
     linarith [show ((u ^ 2 / (2 * D)) * U_bound) * V = (V / (2 * D)) * u ^ 2 * U_bound by ring]
-  linarith
+  exact hfinal
+
+/-- The Gaussian-helper converse conditional on the parallel allocation upper bound. -/
+theorem theorem3_part2_converse {M : WiretapHelperModel} (hSato : SatoFanoInput M)
+    {P Q τ : ℝ} (hP : 0 < P) (hQ : 0 < Q) (hτ0 : 0 < τ) (hτ1 : τ < 1) :
+    let V := V_param P Q
+    let w := w_param P Q
+    let D := D_param τ
+    let c := c_param τ
+    ∃ (u₀ C_G2 : ℝ), 0 < u₀ ∧ 0 ≤ C_G2 ∧ ∀ u : ℝ, 0 < u → u ≤ u₀ →
+      M.C_G_weak P Q τ (-u) ≤
+        (V / (2 * D)) * u ^ 2 * (1 - ((1 - w) / 2 + (1 + w) * c) * u + C_G2 * u ^ 2) := by
+  intro V w D c
+  obtain ⟨u₀, K, hu₀, hK, hAllocation⟩ := theorem3_part2_allocation_bound hP hQ hτ0 hτ1
+  refine ⟨u₀, K, hu₀, hK, fun u hu0 hu => ?_⟩
+  apply le_of_forall_pos_le_add
+  intro ε hε
+  obtain ⟨n, p, q, hn, hp0, hq0, hpAvg, hqAvg, hbound⟩ :=
+    hSato.gaussian_helper_parallel hP hQ hτ0 hτ1 hε (d := -u)
+  exact hbound.trans (add_le_add ((hAllocation u hu0 hu).2 n p q hn hp0 hq0 hpAvg hqAvg) le_rfl)
 
 /-- **Theorem 3(2) Achievability**: Bursty jointly Gaussian jamming achieves
 `(V / (2 D)) u² (1 - ((1 - w)/2 + (1 + w) c) u - K u²)` with strong secrecy. -/

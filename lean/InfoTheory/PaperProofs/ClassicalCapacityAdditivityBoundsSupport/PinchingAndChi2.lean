@@ -489,6 +489,48 @@ theorem hasDerivAt_sNat {x : ℝ} (hx0 : 0 < x) (hx1 : x < 1) :
   rw [if_neg (not_le.mpr hx0)]
   ring
 
+/-- Derivative of `phiFun` on `(0, 1)` is `(1 / (1 - t) - phiFun t) / (2 * t)`. -/
+theorem hasDerivAt_phiFun {t : ℝ} (ht0 : 0 < t) (ht1 : t < 1) :
+    HasDerivAt phiFun ((1 / (1 - t) - phiFun t) / (2 * t)) t := by
+  set r := Real.sqrt t
+  have hr0 : 0 < r := Real.sqrt_pos.mpr ht0
+  have hr1 : r < 1 := by rw [← Real.sqrt_one]; exact Real.sqrt_lt_sqrt ht0.le ht1
+  have hsq : HasDerivAt Real.sqrt (1 / (2 * r)) t := Real.hasDerivAt_sqrt ht0.ne'
+  have hlog : HasDerivAt (fun s => Real.log ((1 + Real.sqrt s) / (1 - Real.sqrt s)))
+      (1 / (r * (1 - t))) t := by
+    have h1 : HasDerivAt (fun s => Real.log (1 + Real.sqrt s)) ((1 / (2 * r)) / (1 + r)) t :=
+      (hsq.const_add 1).log (by linarith)
+    have h2 : HasDerivAt (fun s => Real.log (1 - Real.sqrt s)) (-(1 / (2 * r)) / (1 - r)) t :=
+      (hsq.const_sub 1).log (by linarith)
+    have heq : (fun s => Real.log ((1 + Real.sqrt s) / (1 - Real.sqrt s))) =ᶠ[nhds t]
+        (fun s => Real.log (1 + Real.sqrt s) - Real.log (1 - Real.sqrt s)) := by
+      filter_upwards [Ioo_mem_nhds ht0 ht1] with s hs
+      have hsr1 : Real.sqrt s < 1 := by rw [← Real.sqrt_one]; exact Real.sqrt_lt_sqrt hs.1.le hs.2
+      exact Real.log_div (by linarith [Real.sqrt_nonneg s]) (by linarith)
+    refine ((h1.sub h2).congr_of_eventuallyEq heq).congr_deriv ?_
+    have hrsq : r ^ 2 = t := Real.sq_sqrt ht0.le
+    have hne1 : 1 + r ≠ 0 := by linarith
+    have hne2 : 1 - r ≠ 0 := by linarith
+    have hne3 : 1 - t ≠ 0 := by linarith
+    have hr_ne : r ≠ 0 := hr0.ne'
+    field_simp; nlinarith
+  have hdiv := hlog.div (hsq.const_mul 2) (by positivity : 2 * r ≠ 0)
+  have heq : phiFun =ᶠ[nhds t]
+      (fun s => Real.log ((1 + Real.sqrt s) / (1 - Real.sqrt s)) / (2 * Real.sqrt s)) := by
+    filter_upwards [Ioi_mem_nhds ht0] with s hs
+    have hs0 : 0 < s := hs
+    simp [phiFun, not_le.mpr hs0]
+  refine (hdiv.congr_of_eventuallyEq heq).congr_deriv ?_
+  have hrsq : r ^ 2 = t := Real.sq_sqrt ht0.le
+  have hphi_eq : phiFun t = Real.log ((1 + r) / (1 - r)) / (2 * r) := by
+    simp [phiFun, not_le.mpr ht0, r]
+  rw [hphi_eq]
+  have hne : 1 - t ≠ 0 := by linarith
+  have hr_ne : r ≠ 0 := hr0.ne'
+  change (1 / (r * (1 - t)) * (2 * r) - Real.log ((1 + r) / (1 - r)) * (2 * (1 / (2 * r)))) /
+      (2 * r) ^ 2 = (1 / (1 - t) - Real.log ((1 + r) / (1 - r)) / (2 * r)) / (2 * t)
+  field_simp; rw [← hrsq]
+
 /-- Helper: `q(x) = (1 - x)² (φ(x) - 5/6)` is antitone on `(0, 1)`. -/
 theorem phiQuad_antitone {x U : ℝ} (hx0 : 0 < x) (hxU : x ≤ U) (hU1 : U < 1) :
     (1 - U) ^ 2 * (phiFun U - 5 / 6) ≤ (1 - x) ^ 2 * (phiFun x - 5 / 6) := by

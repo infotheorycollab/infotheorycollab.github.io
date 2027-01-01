@@ -140,7 +140,7 @@ lemma Ku_ge_half_log_a {W : WienerChannelData} (H : ChannelInputs W)
       (71 / 250 : ℝ) * s / (4 * d * (s + d)) ≤ W.K_t u s := by
     let g : ℝ → ℝ := fun x => W.K_t u x -
       ((1 / 2 : ℝ) * Real.log (1 + x / d) + (71 / 250 : ℝ) * x / (4 * d * (x + d)))
-    have hdiff : ∀ x ≥ 0, ∃ dg : ℝ, HasDerivAt g dg x ∧ 0 ≤ dg := by
+    have hdiff : ∀ x ≥ 0, ∃ dg : ℝ, HasDerivWithinAt g dg (Set.Ici 0) x ∧ 0 ≤ dg := by
       intro x hx
       obtain ⟨_, _, _, dk, hdk, hdk_ge⟩ := proposition1a_score_projection H hu hx
       have hF_eq : 1 + (1 / u + 2 * x) = 2 * (x + d) := by
@@ -177,7 +177,7 @@ lemma Ku_ge_half_log_a {W : WienerChannelData} (H : ChannelInputs W)
         field_simp [ne_of_gt hd_pos, ne_of_gt (by linarith : 0 < x + d)]
         ring
       refine ⟨dk - (1 / (2 * (x + d)) + (71 / 250 : ℝ) / (4 * (x + d) ^ 2)),
-        hdk.fun_sub (h1.fun_add h2), ?_⟩
+        hdk.fun_sub (h1.fun_add h2).hasDerivWithinAt, ?_⟩
       have hbound : 1 / (2 * (x + d)) + (71 / 250 : ℝ) / (4 * (x + d) ^ 2) ≤
           (1 + (1 / u + 2 * x))⁻¹ + (1 + (1 / u + 2 * x))⁻¹ ^ 2 * w_t u (1 + (1 / u + 2 * x))⁻¹ := by
         rw [hz_eq] at hw_ge ⊢
@@ -189,14 +189,16 @@ lemma Ku_ge_half_log_a {W : WienerChannelData} (H : ChannelInputs W)
       linarith
     have hmono : MonotoneOn g (Set.Icc 0 s) := by
       apply monotoneOn_of_deriv_nonneg (convex_Icc 0 s)
-      · exact fun x hx => (hdiff x hx.1).choose_spec.1.continuousAt.continuousWithinAt
+      · exact fun x hx => (hdiff x hx.1).choose_spec.1.continuousWithinAt.mono Set.Icc_subset_Ici_self
       · intro x hx
         rw [interior_Icc] at hx
-        exact (hdiff x hx.1.le).choose_spec.1.differentiableAt.differentiableWithinAt
+        exact ((hdiff x hx.1.le).choose_spec.1.hasDerivAt
+          (Ici_mem_nhds hx.1)).differentiableAt.differentiableWithinAt
       · intro x hx
         rw [interior_Icc] at hx
         obtain ⟨dg, hdg, hdg_nn⟩ := hdiff x hx.1.le
-        rw [hdg.deriv]; exact hdg_nn
+        rw [(hdg.hasDerivAt (Ici_mem_nhds hx.1)).deriv]
+        exact hdg_nn
     have h0s := hmono (Set.left_mem_Icc.mpr hs) (Set.right_mem_Icc.mpr hs) hs
     simp only [g, H.Kt_zero hu, zero_div, add_zero, Real.log_one, mul_zero, sub_zero] at h0s
     linarith
@@ -260,12 +262,15 @@ lemma ell_bu_le_log_au {W : WienerChannelData} (H : ChannelInputs W)
           have hinv : (5 / 22 : ℝ) ≤ 1 / (2 * u) := by
             rw [div_le_div_iff₀ (by norm_num) (by positivity)]; linarith
           linarith
+        have hdef0015 : W.ell_b (15 / 1000) 0 = ell_b_zero_fun (15 / 1000) :=
+          H.ell_b_zero_def (by norm_num)
+        rw [hdef0015] at h1
         linarith [N.f_at_0015_le]
       · push Not at hle
         -- Concave tangent bound at `b₀ = 0.015`: `f(b) ≤ f(b₀) + f'(b₀) * (b - b₀)`
         have htan : Real.exp (W.ell_b (b_param u) 0) ≤
             Real.exp (W.ell_b (15 / 1000) 0) +
-            Real.exp (W.ell_b (15 / 1000) 0) * (Real.exp (15 / 1000) * W.E_1 (15 / 1000)) *
+            Real.exp (W.ell_b (15 / 1000) 0) * (Real.exp (15 / 1000) * E1_fun (15 / 1000)) *
               (b_param u - 15 / 1000) := by
           set bu := b_param u
           have hconc := hf_conc.concaveOn
@@ -275,8 +280,11 @@ lemma ell_bu_le_log_au {W : WienerChannelData} (H : ChannelInputs W)
           rw [hd.deriv, slope_def_field] at hslope
           have hle_mul := (div_le_iff₀ (sub_pos.mpr hle)).mp hslope
           linarith
-        have hlin : Real.exp (W.ell_b (15 / 1000) 0) +
-            Real.exp (W.ell_b (15 / 1000) 0) * (Real.exp (15 / 1000) * W.E_1 (15 / 1000)) *
+        have hdef0015 : W.ell_b (15 / 1000) 0 = ell_b_zero_fun (15 / 1000) :=
+          H.ell_b_zero_def (by norm_num)
+        rw [hdef0015] at htan
+        have hlin : Real.exp (ell_b_zero_fun (15 / 1000)) +
+            Real.exp (ell_b_zero_fun (15 / 1000)) * (Real.exp (15 / 1000) * E1_fun (15 / 1000)) *
               (b_param u - 15 / 1000) ≤ (9 / 4 : ℝ) * b_param u + 571 / 1000 := by
           nlinarith [N.f_at_0015_le, N.f_deriv_at_0015_le]
         have ha_eq : (9 / 4 : ℝ) * b_param u + 571 / 1000 = a_param u := by
@@ -288,7 +296,7 @@ lemma ell_bu_le_log_au {W : WienerChannelData} (H : ChannelInputs W)
         rw [← Real.log_exp (W.ell_b (b_param u) 0)]
         exact Real.log_le_log (Real.exp_pos _) hf_le
       linarith
-    have hlap := (lemma3a_laplace_endpoint H hbu_pos.le hbu_lt).2 s hs
+    have hlap := (lemma3a_laplace_endpoint H hbu_pos.le hbu_lt).2.1 s hs
     have hmax : max (W.ell_b (b_param u) 0 - Real.log (a_param u)) 0 = 0 := max_eq_right h0
     rw [hmax] at hlap
     linarith
@@ -320,7 +328,7 @@ lemma Ku_ge_strong_integral {W : WienerChannelData} (H : ChannelInputs W)
         (1 / 2 : ℝ) * (∫ z in z_of s..z0_param u, w_t u z) ≤ W.K_t u s := by
     let g : ℝ → ℝ := fun x => W.K_t u x -
       ((1 / 2 : ℝ) * Real.log (1 + x / d) + (1 / 2 : ℝ) * (∫ z in z_of x..z0_param u, w_t u z))
-    have hdiff : ∀ x ≥ 0, ∃ dg : ℝ, HasDerivAt g dg x ∧ 0 ≤ dg := by
+    have hdiff : ∀ x ≥ 0, ∃ dg : ℝ, HasDerivWithinAt g dg (Set.Ici 0) x ∧ 0 ≤ dg := by
       intro x hx
       obtain ⟨_, _, _, dk, hdk, hdk_ge⟩ := proposition1a_score_projection H hu hx
       have hF_eq : (1 + (1 / u + 2 * x))⁻¹ = z_of x := by
@@ -365,19 +373,21 @@ lemma Ku_ge_strong_integral {W : WienerChannelData} (H : ChannelInputs W)
           ((z_of x) ^ 2 * w_t u (z_of x)) x := by
         have h' := hint_deriv.const_mul (1 / 2 : ℝ)
         convert h' using 1; ring
-      refine ⟨dk - (z_of x + (z_of x) ^ 2 * w_t u (z_of x)), hdk.fun_sub (h1.fun_add h2), ?_⟩
+      refine ⟨dk - (z_of x + (z_of x) ^ 2 * w_t u (z_of x)), hdk.fun_sub (h1.fun_add h2).hasDerivWithinAt, ?_⟩
       rw [hF_eq] at hdk_ge
       linarith
     have hmono : MonotoneOn g (Set.Icc 0 s) := by
       apply monotoneOn_of_deriv_nonneg (convex_Icc 0 s)
-      · exact fun x hx => (hdiff x hx.1).choose_spec.1.continuousAt.continuousWithinAt
+      · exact fun x hx => (hdiff x hx.1).choose_spec.1.continuousWithinAt.mono Set.Icc_subset_Ici_self
       · intro x hx
         rw [interior_Icc] at hx
-        exact (hdiff x hx.1.le).choose_spec.1.differentiableAt.differentiableWithinAt
+        exact ((hdiff x hx.1.le).choose_spec.1.hasDerivAt
+          (Ici_mem_nhds hx.1)).differentiableAt.differentiableWithinAt
       · intro x hx
         rw [interior_Icc] at hx
         obtain ⟨dg, hdg, hdg_nn⟩ := hdiff x hx.1.le
-        rw [hdg.deriv]; exact hdg_nn
+        rw [(hdg.hasDerivAt (Ici_mem_nhds hx.1)).deriv]
+        exact hdg_nn
     have h0s := hmono (Set.left_mem_Icc.mpr hs) (Set.right_mem_Icc.mpr hs) hs
     simp only [g, H.Kt_zero hu, zero_div, add_zero, Real.log_one, mul_zero, hz0_eq,
       intervalIntegral.integral_same, sub_zero] at h0s
@@ -515,7 +525,7 @@ theorem theorem2_converse {W : WienerChannelData} (H : ChannelInputs W)
             congr 1; field_simp [ne_of_gt ha_pos]; ring
           have hell15 : W.ell_b 0 (3 / 2) ≤ Real.log (3 / 2) + Real.exp (-(3 / 2)) / (3 / 2) := by
             rw [H.ell_0_eq (by norm_num)]
-            linarith [H.E_1_le_exp_div (by norm_num : (0 : ℝ) < 3 / 2)]
+            linarith [E1_fun_le_exp_div (by norm_num : (0 : ℝ) < 3 / 2)]
           linarith [N.partB3_left_endpoint]
         have hmax_le : max (W.ell_b 0 0 - Real.log (0 + a_param u))
             (W.ell_b 0 (3 / 2) - Real.log ((3 / 2 : ℝ) + a_param u)) ≤
@@ -555,13 +565,13 @@ theorem theorem2_converse {W : WienerChannelData} (H : ChannelInputs W)
           linarith
         have htail := N.partB3_right_tail hd_ge hs15.le
         have hell := H.ell_0_eq hs_pos
-        have hE1 := H.E_1_le_exp_div hs_pos
+        have hE1 := E1_fun_le_exp_div hs_pos
         have hcstar_le : cstar ≤ -(1 / 2 : ℝ) * Real.log (d_param u) +
             (1 / 2 : ℝ) * ∫ z in Set.Ioc (0 : ℝ) (z0_param u), w_t u z := min_le_right _ _
         have hcomb : (1 / 2 : ℝ) * (d_param u / (s + d_param u)) - 1 / (8 * (s + d_param u)) =
             (d_param u / 2 - 1 / 8) / (s + d_param u) := by
           field_simp [ne_of_gt (by linarith : 0 < s + d_param u)]
-        have hE1_half : (1 / 2 : ℝ) * W.E_1 s ≤ Real.exp (-s) / (2 * s) := by
+        have hE1_half : (1 / 2 : ℝ) * E1_fun s ≤ Real.exp (-s) / (2 * s) := by
           have : (1 / 2 : ℝ) * (Real.exp (-s) / s) = Real.exp (-s) / (2 * s) := by ring
           linarith
         linarith
@@ -866,7 +876,7 @@ theorem theorem3_mixture {W : WienerChannelData} (H : ChannelInputs W)
     simp only [Bbar, sstar] at hs_le ⊢
     linarith
   have hmix := hpart1 hP hs_pos.le hA hB
-  rw [H.D_KL_gt_eq ht] at hmix
+  unfold WienerChannelData.D_KL_gt at hmix
   have hdelta_nn : 0 ≤ delta (sstar P) := by
     simp only [delta]
     have hH_nn : 0 ≤ H_bin ((1 / 2 : ℝ) * erfc (Real.sqrt (sstar P))) := by

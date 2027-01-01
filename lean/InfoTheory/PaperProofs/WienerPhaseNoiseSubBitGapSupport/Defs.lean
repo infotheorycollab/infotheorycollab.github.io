@@ -136,9 +136,11 @@ def D_m (m : ℕ) : ℝ :=
 /-! ### Abstract Channel Model Bundle -/
 
 /-- The discrete-time Wiener phase-noise channel functionals appearing in `main.tex`:
-    `C_n(P, t)`, `C(P, t)`, `I_Gauss_n(P, t)`, `I_Gauss(P, t)`, `G_m(P, t)`,
-    `K_t(s)`, `J(s)`, `J_μ(s)`, `ℓ_b(s)`, `E_1(s)`, `h(W_t mod 2π)`,
-    `D_KL(g_t ‖ Unif(𝕋))`, `Ψ(r)`, and `E[J(PX)]`. -/
+    `C_n(P, t)`, `I_Gauss_n(P, t)`, `G_m(P, t)`, `K_t(s)`, `J(s)`, `J_μ(s)`,
+    `ℓ_b(s)`, and `h(W_t mod 2π)`.
+    Operational limits `C_cap`, `I_Gauss`, and `D_KL_gt` are defined directly below
+    (with limit existence proved via Fekete's lemma); `E_1`, `Ψ`, `ℓ_b(0)`, and `E[J(PX)]`
+    are defined concretely in `AnalyticCore.lean`, `PsiCore.lean`, and `RayleighAndPolar.lean`. -/
 structure WienerChannelData where
   /-- Type of probability laws on the unit circle `S¹` (for Lemma 4). -/
   CircleLaw : Type
@@ -146,12 +148,8 @@ structure WienerChannelData where
   unifCircle : CircleLaw
   /-- `n`-letter capacity supremum `C_n(P, t)` in nats. -/
   C_n : ℕ → ℝ → ℝ → ℝ
-  /-- Capacity `C(P, t)` in bits per channel use. -/
-  C_cap : ℝ → ℝ → ℝ
   /-- `n`-letter i.i.d. `CN(0, P)` mutual information in nats. -/
   I_Gauss_n : ℕ → ℝ → ℝ → ℝ
-  /-- Infinite-memory i.i.d. Gaussian rate `I_Gauss(P, t)` in nats. -/
-  I_Gauss : ℝ → ℝ → ℝ
   /-- `m`-symbol genie capacity `G_m(P, t)` in nats. -/
   G_m : ℕ → ℝ → ℝ → ℝ
   /-- Wrapped-Gaussian phase mutual information `K_t(s) = I(e^{jW_t}; √s e^{jW_t} + Z)`. -/
@@ -162,15 +160,19 @@ structure WienerChannelData where
   J_mu : CircleLaw → ℝ → ℝ
   /-- Shifted log-magnitude expectation `ℓ_b(s) = E[ln(|√s + Z|² + b)]`. -/
   ell_b : ℝ → ℝ → ℝ
-  /-- Exponential integral `E_1(x) = ∫_x^∞ e^{-u}/u du`. -/
-  E_1 : ℝ → ℝ
   /-- Differential entropy `h(W_t mod 2π)` of the wrapped Gaussian. -/
   h_W : ℝ → ℝ
-  /-- Relative entropy `D_KL(g_t ‖ Unif(𝕋)) = ln(2π) - h(W_t mod 2π)`. -/
-  D_KL_gt : ℝ → ℝ
-  /-- Unaveraged-endpoint Toric Riccati–De Bruijn penalty `Ψ(r)`. -/
-  Psi : ℝ → ℝ
-  /-- Memoryless Rayleigh-input phase information `E[J(PX)]` for `X ~ Exp(1)`. -/
-  EJ_PX : ℝ → ℝ
+
+/-- Capacity `C(P, t)` in bits per channel use, defined as the Fekete supremum of `C_n / (n ln 2)`. -/
+def WienerChannelData.C_cap (W : WienerChannelData) (P t : ℝ) : ℝ :=
+  sSup { r : ℝ | ∃ k : ℕ, 0 < k ∧ r = W.C_n k P t / (k : ℝ) } / Real.log 2
+
+/-- Infinite-memory i.i.d. Gaussian rate `I_Gauss(P, t)` in nats, defined as the Fekete supremum. -/
+def WienerChannelData.I_Gauss (W : WienerChannelData) (P t : ℝ) : ℝ :=
+  sSup { r : ℝ | ∃ k : ℕ, 0 < k ∧ r = W.I_Gauss_n k P t / (k : ℝ) }
+
+/-- Relative entropy `D_KL(g_t ‖ Unif(𝕋)) = ln(2π) - h(W_t mod 2π)`. -/
+def WienerChannelData.D_KL_gt (W : WienerChannelData) (t : ℝ) : ℝ :=
+  Real.log (2 * Real.pi) - W.h_W t
 
 end InfoTheory.PaperProofs.WienerPhaseNoiseSubBitGap

@@ -438,10 +438,11 @@ theorem exp_neg_ge_pade {v : ℝ} (hv : 0 ≤ v) :
     linarith
 
 /-- Global Rayleigh bound `E[J(PX)] - B/2 ≤ 0.483411` for all `P > 0`
-    (combining Reduction 3b with Part B4 five-tangent certificate). -/
+    (combining `J_penalized_bound`, `EJ_PX_fun_le_penalized`, `exp_neg_ge_pade`, and
+    the Part B4 five-tangent certificate). -/
 theorem EJ_PX_sub_half_B_le {W : WienerChannelData} (H : ChannelInputs W)
     (N : FiniteNumericCertificates W) {P : ℝ} (hP : 0 < P) :
-    W.EJ_PX P - B_awgn P / 2 ≤ 483411 / 1000000 := by
+    EJ_PX_fun W.J P - B_awgn P / 2 ≤ 483411 / 1000000 := by
   let y := 1 / (1 + P)
   have hy_pos : 0 < y := by positivity
   have hy_lt1 : y < 1 := by simp only [y, div_lt_one (by linarith : 0 < 1 + P)]; linarith
@@ -462,11 +463,27 @@ theorem EJ_PX_sub_half_B_le {W : WienerChannelData} (H : ChannelInputs W)
                 ne_of_gt (by positivity : 0 < 2 + (24 / 10 : ℝ) / P),
                 ne_of_gt (by positivity : 0 < 1 + 2 / 10 * (1 / (1 + P)))]
     ring
-  have hH := H.EJ_PX_le_penalized hP
+  have hJ_cont : ContinuousOn (fun x : ℝ => Real.exp (-x) * W.J (P * x)) (Set.Ioi (0 : ℝ)) := by
+    refine (Real.continuous_exp.comp continuous_neg).continuousOn.mul ?_
+    intro x hx
+    have hPx : 0 < P * x := mul_pos hP (Set.mem_Ioi.mp hx)
+    have hJc : ContinuousAt W.J (P * x) :=
+      ((H.J_hasDerivAt hPx.le).choose_spec.1.hasDerivAt (Ici_mem_nhds hPx)).continuousAt
+    exact (hJc.comp ((continuous_const.mul continuous_id).continuousAt (x := x))).continuousWithinAt
+  have hJ_meas : AEStronglyMeasurable (fun x : ℝ => Real.exp (-x) * W.J (P * x))
+      (volume.restrict (Set.Ioi 0)) :=
+    hJ_cont.aestronglyMeasurable measurableSet_Ioi
+  have hJ_nn : ∀ s ≥ 0, 0 ≤ W.J s := fun s hs => by
+    have h := (proposition1b_uniform_phase H hs).2.2.2
+    have hlog : 0 ≤ (1 / 2 : ℝ) * Real.log (1 + 2 * s) :=
+      mul_nonneg (by norm_num) (Real.log_nonneg (by linarith))
+    linarith
+  have hH := EJ_PX_fun_le_penalized hP hJ_meas hJ_nn
+    (fun s hs => by rw [max_comm]; exact J_penalized_bound H hs)
   have hB4 := N.partB4_five_tangent hy_pos hy_lt1
   dsimp only at hH hB4
-  change W.EJ_PX P - B_awgn P / 2 ≤
-    c0 + (1 / 2 : ℝ) * (Real.log y + Real.exp (y / (2 * (1 - y))) * W.E_1 (y / (2 * (1 - y)))) -
+  change EJ_PX_fun W.J P - B_awgn P / 2 ≤
+    c0 + (1 / 2 : ℝ) * (Real.log y + Real.exp (y / (2 * (1 - y))) * E1_fun (y / (2 * (1 - y)))) -
       (412 / 1000 : ℝ) * (1 - (1 - Real.exp (-v)) / v) at hH
   linarith [mul_le_mul_of_nonneg_left hpen_lb (by norm_num : (0 : ℝ) ≤ 412 / 1000)]
 
@@ -475,7 +492,8 @@ theorem EJ_PX_sub_half_B_le {W : WienerChannelData} (H : ChannelInputs W)
     - `U_sharp(P, t) - I_Gauss(P, t) ≤ 0.623764` nats (`≤ 0.89991` bits `< 0.900` bits),
     - `L_sharp(P, t) / ln 2 ≤ I_Gauss(P, t) / ln 2 ≤ C(P, t) ≤ U_sharp(P, t) / ln 2`,
     - Regional guarantees: `≤ 0.585660` nats (`≤ 0.84493` bits) for `t ≤ 1.7` and
-      `≤ 0.613747` nats (`≤ 0.88545` bits) for `t ≥ 2.2`. -/
+      `≤ 0.613747` nats (`≤ 0.88545` bits) for `t ≥ 2.2`,
+    - `c3_param` is nonincreasing (`AntitoneOn`) on `[1.7, 2.2]`. -/
 theorem theorem4_gap {W : WienerChannelData} (H : ChannelInputs W)
     (N : FiniteNumericCertificates W) {P t : ℝ} (hP : 0 < P) (ht : 0 < t) :
     U_sharp P t - W.I_Gauss P t ≤ 623764 / 1000000 ∧
@@ -484,14 +502,15 @@ theorem theorem4_gap {W : WienerChannelData} (H : ChannelInputs W)
     W.I_Gauss P t / Real.log 2 ≤ W.C_cap P t ∧
     W.C_cap P t ≤ U_sharp P t / Real.log 2 ∧
     (t ≤ 17 / 10 → U_sharp P t - W.I_Gauss P t ≤ 585660 / 1000000) ∧
-    ((11 / 5 : ℝ) ≤ t → U_sharp P t - W.I_Gauss P t ≤ 613747 / 1000000) := by
+    ((11 / 5 : ℝ) ≤ t → U_sharp P t - W.I_Gauss P t ≤ 613747 / 1000000) ∧
+    AntitoneOn c3_param (Set.Icc (17 / 10 : ℝ) (11 / 5 : ℝ)) := by
   have hlog2 : (0.69314718 : ℝ) < Real.log 2 := by have := Real.log_two_gt_d9; linarith
   have hlog2_pos : 0 < Real.log 2 := by linarith
   have hlem1 := lemma1_prelim H hP ht
   have hthm1 := theorem1_riccati H hP ht
   have hthm2 := theorem2_converse H N hP ht
   have hmem := H.IGauss_ge_memoryless hP ht
-  have hpsi_lb : B_awgn P - W.Psi (P * t) ≤ W.I_Gauss P t := hthm1.2.1.1
+  have hpsi_lb : B_awgn P - Psi_fun (P * t) ≤ W.I_Gauss P t := hthm1.2.1.1
   -- Regional bound A (`t ≤ 1.7`)
   have hregA : t ≤ 17 / 10 → U_sharp P t - W.I_Gauss P t ≤ 585660 / 1000000 := by
     intro ht17
@@ -521,8 +540,8 @@ theorem theorem4_gap {W : WienerChannelData} (H : ChannelInputs W)
     · push Not at ht17
       by_cases ht22 : t ≤ 11 / 5
       · have hB6 := N.partB6_regionB hP ht17.le ht22
-        rcases min_choice (U_sharp P t - B_awgn P + W.Psi (P * t))
-            (U_sharp P t - B_awgn P + W.EJ_PX P) with hmin | hmin
+        rcases min_choice (U_sharp P t - B_awgn P + Psi_fun (P * t))
+            (U_sharp P t - B_awgn P + EJ_PX_fun W.J P) with hmin | hmin
         · rw [hmin] at hB6; linarith
         · rw [hmin] at hB6; linarith
       · push Not at ht22
@@ -538,7 +557,37 @@ theorem theorem4_gap {W : WienerChannelData} (H : ChannelInputs W)
     rw [div_le_iff₀ hlog2_pos]; exact hlem1.2.1
   have hC_le_U : W.C_cap P t ≤ U_sharp P t / Real.log 2 := by
     rw [le_div_iff₀ hlog2_pos]; exact hthm2.1
-  exact ⟨hglobal, hbits, hL_le, hI_le_C, hC_le_U, hregA, hregC⟩
+  exact ⟨hglobal, hbits, hL_le, hI_le_C, hC_le_U, hregA, hregC, c3_param_antitoneOn⟩
+
+/-! ### Corollary 2: Certified Half-Bit Uniform Gap for Low-to-Moderate Drift (`0 < t ≤ 0.3`) -/
+
+/-- `0.3 < t_mid = 1250 / 2403`, so `D_mobius` is a single affine piece on `[0, 0.3]`. -/
+theorem t_mid_gt_three_tenths : (3 / 10 : ℝ) < t_mid := by
+  unfold t_mid; norm_num
+
+/-- **Corollary 2** (`cor:half-bit`): Certified half-bit uniform gap for `0 < t ≤ 0.3`:
+    for all `P > 0` and `0 < t ≤ 0.3`,
+    `U_sharp(P, t) - I_Gauss(P, t) ≤ 0.345293` nats and
+    `(U_sharp(P, t) - I_Gauss(P, t)) / ln 2 ≤ 0.49816 < 1/2` bits. -/
+theorem corollary2_half_bit {W : WienerChannelData} (H : ChannelInputs W)
+    (N : FiniteNumericCertificates W) {P t : ℝ} (hP : 0 < P) (ht : 0 < t) (ht03 : t ≤ 3 / 10) :
+    U_sharp P t - W.I_Gauss P t ≤ 345293 / 1000000 ∧
+    (U_sharp P t - W.I_Gauss P t) / Real.log 2 ≤ 49816 / 100000 ∧
+    (U_sharp P t - W.I_Gauss P t) / Real.log 2 < 1 / 2 := by
+  have hlog2 : (0.69314718 : ℝ) < Real.log 2 := by have := Real.log_two_gt_d9; linarith
+  have hlog2_pos : 0 < Real.log 2 := by linarith
+  have hpsi_lb : B_awgn P - Psi_fun (P * t) ≤ W.I_Gauss P t := (theorem1_riccati H hP ht).2.1.1
+  have hU_le : U_sharp P t ≤ min (B_awgn P) (U2_branch P t) := by
+    unfold U_sharp
+    have hu : min t (11 / 5 : ℝ) = t := min_eq_left (by linarith)
+    have hlt : t < 17 / 10 := by linarith
+    rw [hu]; simp only [hlt, ite_true]; exact le_rfl
+  have hB6 := N.partB6_half_bit hP ht ht03
+  have hnats : U_sharp P t - W.I_Gauss P t ≤ 345293 / 1000000 := by linarith
+  have hbits : (U_sharp P t - W.I_Gauss P t) / Real.log 2 ≤ 49816 / 100000 := by
+    rw [div_le_iff₀ hlog2_pos]
+    nlinarith
+  exact ⟨hnats, hbits, by linarith⟩
 
 /-! ### Lemma 4: Phase-Information Comparison -/
 
@@ -676,6 +725,8 @@ theorem theorem5_block {W : WienerChannelData} (H : ChannelInputs W)
       max 0 ((W.G_m m P t - D_m m) / ((m : ℝ) * Real.log 2)) ≤ W.C_cap P t ∧
       W.C_cap P t ≤ W.G_m m P t / ((m : ℝ) * Real.log 2)) ∧
     Tendsto (fun m : ℕ => D_m m / ((m : ℝ) * Real.log 2)) atTop (𝓝 0) ∧
+    W.C_cap P t = (⨅ m : {m : ℕ // 1 ≤ m}, W.G_m m.val P t / ((m.val : ℝ) * Real.log 2)) ∧
+    W.C_cap P t = (⨆ m : {m : ℕ // 1 ≤ m}, (W.G_m m.val P t - D_m m.val) / ((m.val : ℝ) * Real.log 2)) ∧
     D_m 4 / (4 * Real.log 2) ≤ 97866 / 100000 ∧
     ((1 / 2 : ℝ) * Real.log (8 * Real.pi * 5 / Real.exp 1) + 29 / 36) / (4 * Real.log 2) ≤
       98189 / 100000 := by
@@ -790,7 +841,9 @@ theorem theorem5_block {W : WienerChannelData} (H : ChannelInputs W)
         _ = 191681 / 50000 := Real.log_exp _
     rw [div_le_iff₀ (by linarith)]
     nlinarith
-  exact ⟨Ein1_le_29_36, hsand, hDm_zero, N.partA1_D4_le, hD4_2936⟩
+  have hblk := EndpointClosure.block (G := fun m => W.G_m m P t) (D := D_m) (C := W.C_cap P t)
+    hsand hDm_zero
+  exact ⟨Ein1_le_29_36, hsand, hDm_zero, hblk.1, hblk.2, N.partA1_D4_le, hD4_2936⟩
 
 /-! ### Proposition 2: Effective Computability of `G_m(P, t)` and `C(P, t)` -/
 

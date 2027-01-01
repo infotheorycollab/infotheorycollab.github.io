@@ -268,14 +268,18 @@ lemma integral_Ioi_zero_exp_neg_mul {c : ℝ} (hc : 0 < c) :
 
 /-- **Lemma 3(a)** (`lem:laplace`): Laplace endpoint principle:
     for `a > b ≥ 0`, `h(s) = ℓ_b(s) - ln(s + a)` attains its maximum on every compact
-    interval `[s₁, s₂] ⊆ [0, ∞)` at `{s₁, s₂}`, and on `[0, ∞)` satisfies
-    `h(s) ≤ max(ℓ_b(0) - ln a, 0)`. -/
+    interval `[s₁, s₂] ⊆ [0, ∞)` at `{s₁, s₂}`, satisfies `h(s) ≤ max(ℓ_b(0) - ln a, 0)` on `[0, ∞)`,
+    converges to `0` as `s → ∞`, and achieves the exact supremum
+    `(⨆ s : {s : ℝ // 0 ≤ s}, ℓ_b(s) - ln(s + a)) = max(ℓ_b(0) - ln a, 0)`. -/
 theorem lemma3a_laplace_endpoint {W : WienerChannelData} (H : ChannelInputs W)
     {a b : ℝ} (hb : 0 ≤ b) (hba : b < a) :
     (∀ s1 s2 s : ℝ, 0 ≤ s1 → s1 ≤ s → s ≤ s2 →
       W.ell_b b s - Real.log (s + a) ≤
         max (W.ell_b b s1 - Real.log (s1 + a)) (W.ell_b b s2 - Real.log (s2 + a))) ∧
-    (∀ s ≥ 0, W.ell_b b s - Real.log (s + a) ≤ max (W.ell_b b 0 - Real.log a) 0) := by
+    (∀ s ≥ 0, W.ell_b b s - Real.log (s + a) ≤ max (W.ell_b b 0 - Real.log a) 0) ∧
+    Tendsto (fun s => W.ell_b b s - Real.log (s + a)) atTop (𝓝 0) ∧
+    (⨆ s : {s : ℝ // 0 ≤ s}, W.ell_b b s.val - Real.log (s.val + a)) =
+      max (W.ell_b b 0 - Real.log a) 0 := by
   have ha : 0 < a := lt_of_le_of_lt hb hba
   let h : ℝ → ℝ := fun s => W.ell_b b s - Real.log (s + a)
   let x0 : ℝ := 1 - b / a
@@ -285,13 +289,14 @@ theorem lemma3a_laplace_endpoint {W : WienerChannelData} (H : ChannelInputs W)
     simp only [x0, sub_le_self_iff]; exact div_nonneg hb ha.le
   -- Derivative of `h` at `s ≥ 0`
   have h_hasDeriv : ∀ s ≥ 0,
-      HasDerivAt h
-        ((∫ x in Set.Ioo (0 : ℝ) 1, Real.exp (-(s * x) - b * x / (1 - x))) - 1 / (s + a)) s := by
+      HasDerivWithinAt h
+        ((∫ x in Set.Ioo (0 : ℝ) 1, Real.exp (-(s * x) - b * x / (1 - x))) - 1 / (s + a))
+        (Set.Ici 0) s := by
     intro s hs
     have hsa : 0 < s + a := by linarith
     have hd_log : HasDerivAt (fun u => Real.log (u + a)) (1 / (s + a)) s := by
       simpa using ((hasDerivAt_id s).add (hasDerivAt_const s a)).log (ne_of_gt hsa)
-    exact (H.ell_b_hasDerivAt hb hs).sub hd_log
+    exact (H.ell_b_hasDerivAt hb hs).sub hd_log.hasDerivWithinAt
   -- Strict single-crossing property of `h'`: if `0 ≤ h'(s₁)` and `s₁ < s₂`, then `0 < h'(s₂)`
   have h_cross : ∀ s1 s2 : ℝ, 0 ≤ s1 → s1 < s2 →
       0 ≤ (∫ x in Set.Ioo (0 : ℝ) 1, Real.exp (-(s1 * x) - b * x / (1 - x))) - 1 / (s1 + a) →
@@ -529,7 +534,8 @@ theorem lemma3a_laplace_endpoint {W : WienerChannelData} (H : ChannelInputs W)
     by_contra hgt
     push Not at hgt
     have hcont : ContinuousOn h (Set.Icc s1 s2) := fun u hu =>
-      (h_hasDeriv u (le_trans hs1 hu.1)).continuousAt.continuousWithinAt
+      (h_hasDeriv u (le_trans hs1 hu.1)).continuousWithinAt.mono
+        (fun _ hx => hs1.trans hx.1)
     obtain ⟨smax, hsmax_mem, hsmax_max⟩ :=
       isCompact_Icc.exists_isMaxOn ⟨s, hs1s, hss2⟩ hcont
     have hsmax_gt1 : h s1 < h smax := lt_of_lt_of_le (lt_of_le_of_lt (le_max_left _ _) hgt)
@@ -542,72 +548,86 @@ theorem lemma3a_laplace_endpoint {W : WienerChannelData} (H : ChannelInputs W)
     have hfermat : deriv h smax = 0 :=
       (hsmax_max.isLocalMax (Icc_mem_nhds hsmax_gt_s1 hsmax_lt_s2)).deriv_eq_zero
     have hd0 : (∫ x in Set.Ioo (0 : ℝ) 1, Real.exp (-(smax * x) - b * x / (1 - x))) - 1 / (smax + a) = 0 := by
-      rw [← (h_hasDeriv smax (le_trans hs1 hsmax_mem.1)).deriv, hfermat]
+      have hsmax_pos := hs1.trans_lt hsmax_gt_s1
+      rw [← ((h_hasDeriv smax hsmax_pos.le).hasDerivAt (Ici_mem_nhds hsmax_pos)).deriv, hfermat]
     -- Hence `h'(u) > 0` for all `u ∈ (smax, s2]`, so `h` is strictly increasing on `[smax, s2]`
     have hmono : StrictMonoOn h (Set.Icc smax s2) := by
       apply strictMonoOn_of_deriv_pos (convex_Icc smax s2)
         (hcont.mono (Set.Icc_subset_Icc_left hsmax_mem.1))
       intro u hu
       have hu' : u ∈ Set.Ioo smax s2 := by simpa [interior_Icc] using hu
-      rw [(h_hasDeriv u (le_trans hs1 (le_trans hsmax_mem.1 hu'.1.le))).deriv]
+      have hu_pos := (hs1.trans hsmax_mem.1).trans_lt hu'.1
+      rw [((h_hasDeriv u hu_pos.le).hasDerivAt (Ici_mem_nhds hu_pos)).deriv]
       exact h_cross smax u (le_trans hs1 hsmax_mem.1) hu'.1 hd0.ge
     have := hmono (Set.left_mem_Icc.mpr hsmax_lt_s2.le) (Set.right_mem_Icc.mpr hsmax_lt_s2.le) hsmax_lt_s2
     linarith
-  refine ⟨h_compact, ?_⟩
-  -- Part 2: Global bound `h s ≤ max (h 0) 0` on `[0, ∞)`
-  intro s hs
-  have hlim_le : Tendsto (fun M : ℝ => Real.log ((1 + b + M) / (M + a))) atTop (𝓝 0) := by
-    have h1 : Tendsto (fun M : ℝ => (1 + b + M) / (M + a)) atTop (𝓝 1) := by
-      have heq : ∀ᶠ M : ℝ in atTop, (1 + b + M) / (M + a) = 1 + (1 + b - a) / (M + a) := by
-        filter_upwards [eventually_gt_atTop (0 : ℝ)] with M hM
-        field_simp [ne_of_gt (by linarith : 0 < M + a)]
-        ring
-      rw [tendsto_congr' heq]
-      have h0 : Tendsto (fun M : ℝ => (1 + b - a) / (M + a)) atTop (𝓝 0) :=
-        tendsto_const_nhds.div_atTop (tendsto_id.atTop_add tendsto_const_nhds)
-      simpa using tendsto_const_nhds.add h0
-    have hlog : Tendsto (fun M : ℝ => Real.log ((1 + b + M) / (M + a))) atTop (𝓝 (Real.log 1)) :=
-      (Real.continuousAt_log one_ne_zero).tendsto.comp h1
-    simpa [Real.log_one] using hlog
-  have h_ev : ∀ᶠ M : ℝ in atTop, h s ≤ max (h 0) (Real.log ((1 + b + M) / (M + a))) := by
-    filter_upwards [eventually_ge_atTop s] with M hM
-    have hM0 : 0 ≤ M := le_trans hs hM
-    have hle1 := h_compact 0 M s le_rfl hs hM
-    have hle2 : h M ≤ Real.log ((1 + b + M) / (M + a)) := by
-      have h1 := H.ell_b_le_log_jensen hb hM0
-      have hpos1 : 0 < 1 + b + M := by linarith
-      have hpos2 : 0 < M + a := by linarith
-      simp only [h]
-      rw [Real.log_div (ne_of_gt hpos1) (ne_of_gt hpos2)]
-      linarith
-    exact le_trans hle1 (max_le_max_left _ hle2)
-  have h_tendsto_max : Tendsto (fun M : ℝ => max (h 0) (Real.log ((1 + b + M) / (M + a))))
-      atTop (𝓝 (max (h 0) 0)) := tendsto_const_nhds.max hlim_le
-  have hres := ge_of_tendsto h_tendsto_max h_ev
-  simpa [h, zero_add] using hres
+  have h_global : ∀ s ≥ 0, W.ell_b b s - Real.log (s + a) ≤ max (W.ell_b b 0 - Real.log a) 0 := by
+    intro s hs
+    have hlim_le : Tendsto (fun M : ℝ => Real.log ((1 + b + M) / (M + a))) atTop (𝓝 0) := by
+      have h1 : Tendsto (fun M : ℝ => (1 + b + M) / (M + a)) atTop (𝓝 1) := by
+        have heq : ∀ᶠ M : ℝ in atTop, (1 + b + M) / (M + a) = 1 + (1 + b - a) / (M + a) := by
+          filter_upwards [eventually_gt_atTop (0 : ℝ)] with M hM
+          field_simp [ne_of_gt (by linarith : 0 < M + a)]
+          ring
+        rw [tendsto_congr' heq]
+        have h0 : Tendsto (fun M : ℝ => (1 + b - a) / (M + a)) atTop (𝓝 0) :=
+          tendsto_const_nhds.div_atTop (tendsto_id.atTop_add tendsto_const_nhds)
+        simpa using tendsto_const_nhds.add h0
+      have hlog : Tendsto (fun M : ℝ => Real.log ((1 + b + M) / (M + a))) atTop (𝓝 (Real.log 1)) :=
+        (Real.continuousAt_log one_ne_zero).tendsto.comp h1
+      simpa [Real.log_one] using hlog
+    have h_ev : ∀ᶠ M : ℝ in atTop, h s ≤ max (h 0) (Real.log ((1 + b + M) / (M + a))) := by
+      filter_upwards [eventually_ge_atTop s] with M hM
+      have hM0 : 0 ≤ M := le_trans hs hM
+      have hle1 := h_compact 0 M s le_rfl hs hM
+      have hle2 : h M ≤ Real.log ((1 + b + M) / (M + a)) := by
+        have h1 := H.ell_b_le_log_jensen hb hM0
+        have hpos1 : 0 < 1 + b + M := by linarith
+        have hpos2 : 0 < M + a := by linarith
+        simp only [h]
+        rw [Real.log_div (ne_of_gt hpos1) (ne_of_gt hpos2)]
+        linarith
+      exact le_trans hle1 (max_le_max_left _ hle2)
+    have h_tendsto_max : Tendsto (fun M : ℝ => max (h 0) (Real.log ((1 + b + M) / (M + a))))
+        atTop (𝓝 (max (h 0) 0)) := tendsto_const_nhds.max hlim_le
+    have hres := ge_of_tendsto h_tendsto_max h_ev
+    simpa [h, zero_add] using hres
+  have h_end := EndpointClosure.endpoint hb hba
+    (fun s hs => by
+      have h1 := H.ell_b_mono_b hb hs
+      have h2 := H.ell_0_eq hs
+      have h3 := E1_fun_pos hs
+      linarith)
+    (fun s hs => H.ell_b_le_log_jensen hb hs)
+    h_global
+  exact ⟨h_compact, h_global, h_end.1, h_end.2⟩
 
 /-- **Lemma 3(b)** (`lem:laplace`): Concavity and strict monotonicity of the shifted
     geometric mean `f(b) = exp(ℓ_b(0)) = b exp(e^b E_1(b))` on `(0, ∞)`. -/
 theorem lemma3b_shifted_geom_mean {W : WienerChannelData} (H : ChannelInputs W) :
     let f : ℝ → ℝ := fun b => Real.exp (W.ell_b b 0)
-    (∀ b > 0, f b = b * Real.exp (Real.exp b * W.E_1 b)) ∧
-    (∀ b > 0, HasDerivAt f (f b * (Real.exp b * W.E_1 b)) b) ∧
+    (∀ b > 0, f b = b * Real.exp (Real.exp b * E1_fun b)) ∧
+    (∀ b > 0, HasDerivAt f (f b * (Real.exp b * E1_fun b)) b) ∧
     StrictMonoOn f (Set.Ioi 0) ∧
     StrictConcaveOn ℝ (Set.Ioi 0) f := by
   intro f
-  have hf_eq : ∀ b > 0, f b = b * Real.exp (Real.exp b * W.E_1 b) := by
+  have hf_eq : ∀ b > 0, f b = b * Real.exp (Real.exp b * E1_fun b) := by
     intro b hb
-    simp only [f, H.ell_b_zero_eq hb, Real.exp_add, Real.exp_log hb]
-  have hf_deriv : ∀ b > 0, HasDerivAt f (f b * (Real.exp b * W.E_1 b)) b := by
+    simp only [f, H.ell_b_zero_def hb, ell_b_zero_fun_eq hb, Real.exp_add, Real.exp_log hb]
+  have hf_deriv : ∀ b > 0, HasDerivAt f (f b * (Real.exp b * E1_fun b)) b := by
     intro b hb
-    exact (H.ell_b_zero_hasDerivAt hb).exp
+    have hcongr : (fun x => W.ell_b x 0) =ᶠ[𝓝 b] ell_b_zero_fun := by
+      filter_upwards [Ioi_mem_nhds hb] with x hx
+      exact H.ell_b_zero_def (Set.mem_Ioi.mp hx)
+    have hd := (hasDerivAt_ell_b_zero_fun hb).congr_of_eventuallyEq hcongr
+    exact hd.exp
   have hf_mono : StrictMonoOn f (Set.Ioi 0) := by
     apply strictMonoOn_of_deriv_pos (convex_Ioi 0)
     · exact fun b hb => (hf_deriv b hb).continuousAt.continuousWithinAt
     · intro b hb
       have hb_pos : 0 < b := by simpa [interior_Ioi] using hb
       rw [(hf_deriv b hb_pos).deriv]
-      have hE : 0 < W.E_1 b := H.E_1_pos hb_pos
+      have hE : 0 < E1_fun b := E1_fun_pos hb_pos
       have hf_pos : 0 < f b := Real.exp_pos _
       positivity
   have hf_conc : StrictConcaveOn ℝ (Set.Ioi 0) f := by
@@ -615,16 +635,16 @@ theorem lemma3b_shifted_geom_mean {W : WienerChannelData} (H : ChannelInputs W) 
     · exact fun b hb => (hf_deriv b hb).continuousAt.continuousWithinAt
     · intro b hb
       have hb_pos : 0 < b := by simpa [interior_Ioi] using hb
-      obtain ⟨d2, hd2, hd2_neg⟩ := H.ell_b_zero_second_deriv hb_pos
+      obtain ⟨d2, hd2, hd2_neg⟩ := hasDerivAt_exp_mul_E1_fun_and_neg hb_pos
       have hprod := (hf_deriv b hb_pos).fun_mul hd2
-      have heq_nhds : deriv f =ᶠ[𝓝 b] fun x => f x * (Real.exp x * W.E_1 x) := by
+      have heq_nhds : deriv f =ᶠ[𝓝 b] fun x => f x * (Real.exp x * E1_fun x) := by
         filter_upwards [Ioi_mem_nhds hb_pos] with x hx
         exact (hf_deriv x hx).deriv
       have hd_f' := hprod.congr_of_eventuallyEq heq_nhds
       rw [Function.iterate_succ_apply', Function.iterate_one, hd_f'.deriv]
       have hf_pos : 0 < f b := Real.exp_pos _
-      have halg : f b * (Real.exp b * W.E_1 b) * (Real.exp b * W.E_1 b) + f b * d2 =
-          f b * (d2 + (Real.exp b * W.E_1 b) ^ 2) := by ring
+      have halg : f b * (Real.exp b * E1_fun b) * (Real.exp b * E1_fun b) + f b * d2 =
+          f b * (d2 + (Real.exp b * E1_fun b) ^ 2) := by ring
       rw [halg]
       exact mul_neg_of_pos_of_neg hf_pos hd2_neg
   exact ⟨hf_eq, hf_deriv, hf_mono, hf_conc⟩
@@ -662,7 +682,7 @@ theorem proposition1a_score_projection {W : WienerChannelData} (H : ChannelInput
     let F := 1 / t + 2 * s
     let z := (1 + F)⁻¹
     0 < wt_den t z ∧ 0 < w_t t z ∧ w_t t z ≤ 1 / 2 ∧
-    ∃ d : ℝ, HasDerivAt (W.K_t t) d s ∧ z + z ^ 2 * w_t t z ≤ d := by
+    ∃ d : ℝ, HasDerivWithinAt (W.K_t t) d (Set.Ici 0) s ∧ z + z ^ 2 * w_t t z ≤ d := by
   intro F z
   have hF_pos : 0 < F := by positivity
   have h1F_pos : 0 < 1 + F := by positivity
@@ -703,7 +723,7 @@ theorem proposition1a_score_projection {W : WienerChannelData} (H : ChannelInput
 theorem proposition1b_uniform_phase {W : WienerChannelData} (H : ChannelInputs W)
     {s : ℝ} (hs : 0 ≤ s) :
     (1 / (1 + 2 * s) ≤ (1 + 2 * s) / (4 * s ^ 2 + 3 * s + 1)) ∧
-    (∃ d : ℝ, HasDerivAt W.J d s ∧ (1 + 2 * s) / (4 * s ^ 2 + 3 * s + 1) ≤ d) ∧
+    (∃ d : ℝ, HasDerivWithinAt W.J d (Set.Ici 0) s ∧ (1 + 2 * s) / (4 * s ^ 2 + 3 * s + 1) ≤ d) ∧
     (1 / 2 : ℝ) * W.ell_b 0 s + gammaEM / 2 ≤ (1 / 2 : ℝ) * Real.log (1 + 2 * s) ∧
     (1 / 2 : ℝ) * Real.log (1 + 2 * s) ≤ W.J s := by
   have hrat : ∀ u : ℝ, 0 ≤ u → 1 / (1 + 2 * u) ≤ (1 + 2 * u) / (4 * u ^ 2 + 3 * u + 1) := by
@@ -713,7 +733,7 @@ theorem proposition1b_uniform_phase {W : WienerChannelData} (H : ChannelInputs W
   -- `½ ln(1 + 2s) ≤ J(s)` via monotonicity of `J(u) - ½ ln(1 + 2u)` on `[0, s]`
   have hJ_ge : (1 / 2 : ℝ) * Real.log (1 + 2 * s) ≤ W.J s := by
     let g : ℝ → ℝ := fun u => W.J u - (1 / 2 : ℝ) * Real.log (1 + 2 * u)
-    have hdiff : ∀ u ≥ 0, ∃ dg : ℝ, HasDerivAt g dg u ∧ 0 ≤ dg := by
+    have hdiff : ∀ u ≥ 0, ∃ dg : ℝ, HasDerivWithinAt g dg (Set.Ici 0) u ∧ 0 ≤ dg := by
       intro u hu
       obtain ⟨d, hd, hd_ge⟩ := H.J_hasDerivAt hu
       have hlog : HasDerivAt (fun x => (1 / 2 : ℝ) * Real.log (1 + 2 * x))
@@ -723,24 +743,26 @@ theorem proposition1b_uniform_phase {W : WienerChannelData} (H : ChannelInputs W
           convert ha using 1; ring
         have h2 := (h1.log (by positivity)).const_mul (1 / 2 : ℝ)
         convert h2 using 1; ring
-      refine ⟨d - 1 / (1 + 2 * u), hd.fun_sub hlog, ?_⟩
+      refine ⟨d - 1 / (1 + 2 * u), hd.fun_sub hlog.hasDerivWithinAt, ?_⟩
       linarith [hrat u hu]
     have hmono : MonotoneOn g (Set.Icc 0 s) := by
       apply monotoneOn_of_deriv_nonneg (convex_Icc 0 s)
-      · exact fun u hu => (hdiff u hu.1).choose_spec.1.continuousAt.continuousWithinAt
+      · exact fun u hu => (hdiff u hu.1).choose_spec.1.continuousWithinAt.mono Set.Icc_subset_Ici_self
       · intro u hu
         rw [interior_Icc] at hu
-        exact (hdiff u hu.1.le).choose_spec.1.differentiableAt.differentiableWithinAt
+        exact ((hdiff u hu.1.le).choose_spec.1.hasDerivAt
+          (Ici_mem_nhds hu.1)).differentiableAt.differentiableWithinAt
       · intro u hu
         rw [interior_Icc] at hu
         obtain ⟨dg, hdg, hdg_nn⟩ := hdiff u hu.1.le
-        rw [hdg.deriv]; exact hdg_nn
+        rw [(hdg.hasDerivAt (Ici_mem_nhds hu.1)).deriv]
+        exact hdg_nn
     have h0s := hmono (Set.left_mem_Icc.mpr hs) (Set.right_mem_Icc.mpr hs) hs
     simp only [g, H.J_zero, mul_zero, add_zero, Real.log_one, sub_zero] at h0s
     linarith
   -- `½ ℓ_0(s) + γ/2 ≤ ½ ln(1 + 2s)` from Lemma 3(a) with `b = 0`, `a = 1/2`
   have hell_le : (1 / 2 : ℝ) * W.ell_b 0 s + gammaEM / 2 ≤ (1 / 2 : ℝ) * Real.log (1 + 2 * s) := by
-    have hlap := (lemma3a_laplace_endpoint H le_rfl (by norm_num : (0 : ℝ) < 1 / 2)).2 s hs
+    have hlap := (lemma3a_laplace_endpoint H le_rfl (by norm_num : (0 : ℝ) < 1 / 2)).2.1 s hs
     rw [H.ell_0_zero] at hlap
     have hmax : max (-gammaEM - Real.log (1 / 2)) 0 = Real.log 2 - gammaEM := by
       rw [Real.log_div one_ne_zero (by norm_num), Real.log_one, zero_sub, sub_neg_eq_add]
@@ -801,7 +823,6 @@ theorem proposition1c_circular_comparison {W : WienerChannelData} (H : ChannelIn
   have hlog : (1 / 2 : ℝ) * Real.log v - (1 / 2 : ℝ) * Real.log t = (1 / 2 : ℝ) * Real.log (v / t) := by
     rw [← mul_sub, ← Real.log_div (ne_of_gt (lt_of_lt_of_le ht htv)) (ne_of_gt ht)]
   have h3 := H.Kt_ge_J_sub_DKL ht hs
-  rw [H.D_KL_gt_eq ht] at h3
   exact ⟨h1, by linarith, h3⟩
 
 end InfoTheory.PaperProofs.WienerPhaseNoiseSubBitGap

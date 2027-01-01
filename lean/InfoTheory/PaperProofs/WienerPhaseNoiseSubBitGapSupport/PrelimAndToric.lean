@@ -1,4 +1,5 @@
 import InfoTheory.PaperProofs.WienerPhaseNoiseSubBitGapSupport.CitedInputs
+import InfoTheory.Bridge.FeketeAndCopyLemma
 
 /-!
 # Preliminaries, Circular Bayes–Fisher, Toric Riccati–De Bruijn, and High-SNR Corollary
@@ -60,7 +61,35 @@ lemma tendsto_log_one_add_mul_div_nat {P : ℝ} (hP : 0 < P) :
       exact div_le_div_of_nonneg_right hlog_le hx.le
   exact h1.comp tendsto_natCast_atTop_atTop
 
-/-! ### Lemma 1: Existence, Bounds, and One-Step Genie -/
+/-! ### Lemma 1: Existence (via Fekete), Bounds, and One-Step Genie -/
+
+/-- **Lemma 1(a) (Fekete limit for `C_n`)**: `C_n(P, t) / (n ln 2) → C(P, t)` as `n → ∞`,
+    proved from superadditivity and the coherent bound via Fekete's lemma. -/
+theorem C_cap_eq_lim {W : WienerChannelData} (H : ChannelInputs W)
+    {P t : ℝ} (hP : 0 < P) (ht : 0 < t) :
+    Tendsto (fun n : ℕ => W.C_n n P t / ((n : ℝ) * Real.log 2)) atTop (𝓝 (W.C_cap P t)) := by
+  have hlog2 : 0 < Real.log 2 := Real.log_pos (by norm_num)
+  have hfek := InfoTheory.Bridge.fekete_superadditive_tendsto
+    (a := fun n => W.C_n n P t)
+    (fun m n _ _ => H.Cn_superadd hP ht)
+    ⟨B_awgn P, fun n _ => by linarith [H.Cn_le_coherent (n := n) hP ht]⟩
+  have hdiv := hfek.div_const (Real.log 2)
+  refine hdiv.congr' ?_
+  filter_upwards [eventually_ge_atTop 1] with n _
+  rw [div_div]
+
+/-- **Lemma 1(a) (Fekete limit for `I_Gauss_n`)**: `I_Gauss_n(P, t) / n → I_Gauss(P, t)` as `n → ∞`,
+    proved from superadditivity and the coherent bound via Fekete's lemma. -/
+theorem IGauss_eq_lim {W : WienerChannelData} (H : ChannelInputs W)
+    {P t : ℝ} (hP : 0 < P) (ht : 0 < t) :
+    Tendsto (fun n : ℕ => W.I_Gauss_n n P t / (n : ℝ)) atTop (𝓝 (W.I_Gauss P t)) :=
+  InfoTheory.Bridge.fekete_superadditive_tendsto
+    (a := fun n => W.I_Gauss_n n P t)
+    (fun m n _ _ => H.IGauss_n_superadd hP ht)
+    ⟨B_awgn P, fun n _ => by
+      have h1 := H.IGauss_n_le_Cn (n := n) hP ht
+      have h2 := H.Cn_le_coherent (n := n) hP ht
+      linarith⟩
 
 /-- **Lemma 1** (`lem:prelim`): Existence of `C(P, t)` and `I_Gauss(P, t)` via Fekete's
     superadditivity lemma, sandwich `0 ≤ I_Gauss(P, t) ≤ C(P, t) ln 2 ≤ B`, and one-step
@@ -73,12 +102,12 @@ theorem lemma1_prelim {W : WienerChannelData} (H : ChannelInputs W)
     W.C_cap P t * Real.log 2 ≤ W.G_m 1 P t := by
   have hlog2 : 0 < Real.log 2 := Real.log_pos (by norm_num)
   have hC_lim : Tendsto (fun n : ℕ => W.C_n n P t / (n : ℝ)) atTop (𝓝 (W.C_cap P t * Real.log 2)) := by
-    have h := (H.C_cap_eq_lim hP ht).mul_const (Real.log 2)
+    have h := (C_cap_eq_lim H hP ht).mul_const (Real.log 2)
     refine h.congr' ?_
     filter_upwards [eventually_ge_atTop 1] with n hn
     have hlog2_ne : Real.log 2 ≠ 0 := ne_of_gt hlog2
     field_simp [hlog2_ne]
-  have hI_lim := H.IGauss_eq_lim hP ht
+  have hI_lim := IGauss_eq_lim H hP ht
   refine ⟨?_, ?_, ?_, ?_⟩
   · -- `0 ≤ I_Gauss(P, t)`
     refine ge_of_tendsto hI_lim ?_
@@ -363,12 +392,12 @@ theorem theorem1_riccati {W : WienerChannelData} (H : ChannelInputs W)
       W.I_Gauss P t ≤ W.C_cap P t * Real.log 2 ∧
       ∀ r ≥ 0, phiRic r ≤ Real.sqrt (r / 2)) ∧
     -- (b) Unaveraged-endpoint sharpening
-    (B_awgn P - W.Psi (P * t) ≤ W.I_Gauss P t ∧
-      (∀ r > 0, W.Psi r ≤ phiRic r) ∧
-      StrictAntiOn (fun r => W.Psi r - (1 / 2 : ℝ) * Real.log r) (Set.Ioi 0)) ∧
+    (B_awgn P - Psi_fun (P * t) ≤ W.I_Gauss P t ∧
+      (∀ r > 0, Psi_fun r ≤ phiRic r) ∧
+      StrictAntiOn (fun r => Psi_fun r - (1 / 2 : ℝ) * Real.log r) (Set.Ioi 0)) ∧
     -- (c) Wrapped-Gaussian heat-split extension
     (∀ t0 : ℝ, 0 < t0 → t0 ≤ t →
-      B_awgn P - (W.Psi (P * t0) + W.h_W t - W.h_W t0) ≤ W.I_Gauss P t ∧
+      B_awgn P - (Psi_fun (P * t0) + W.h_W t - W.h_W t0) ≤ W.I_Gauss P t ∧
       B_awgn P - (phiRic (P * t0) + W.h_W t - W.h_W t0) ≤ W.I_Gauss P t) := by
   have h_lim_helper : ∀ (c : ℝ),
       (∀ n : ℕ, 1 ≤ n →
@@ -393,19 +422,19 @@ theorem theorem1_riccati {W : WienerChannelData} (H : ChannelInputs W)
           atTop (𝓝 (B_awgn P - 0 - c + 0)) :=
         ((tendsto_const_nhds.sub h1).sub tendsto_const_nhds).add h2
       simpa using h3
-    refine le_of_tendsto_of_tendsto h_lhs (H.IGauss_eq_lim hP ht) ?_
+    refine le_of_tendsto_of_tendsto h_lhs (IGauss_eq_lim H hP ht) ?_
     filter_upwards [eventually_ge_atTop 1] with n hn
     exact div_le_div_of_nonneg_right (hbound n hn) (Nat.cast_nonneg n)
   refine ⟨⟨?_, (lemma1_prelim H hP ht).2.1, fun r hr => phiRic_le_sqrt_half hr⟩,
-          ⟨?_, fun r hr => H.Psi_le_phiRic hr, H.Psi_sub_half_log_strictAnti⟩, ?_⟩
-  · exact h_lim_helper (phiRic (P * t)) (fun n hn => H.IGauss_n_toric_phi hn hP ht)
-  · exact h_lim_helper (W.Psi (P * t)) (fun n hn => H.IGauss_n_toric_psi hn hP ht)
+          ⟨?_, fun r hr => Psi_fun_le_phiRic hr, Psi_fun_sub_half_log_strictAnti⟩, ?_⟩
+  · exact h_lim_helper (phiRic (P * t)) (fun n hn => (H.toric_heat hn hP).phi hn hP ht)
+  · exact h_lim_helper (Psi_fun (P * t)) (fun n hn => (H.toric_heat hn hP).psi hn hP ht)
   · intro t0 ht0 ht0_le
     refine ⟨?_, ?_⟩
-    · exact h_lim_helper (W.Psi (P * t0) + W.h_W t - W.h_W t0)
-        (fun n hn => H.IGauss_n_toric_split hn hP ht0 ht0_le)
+    · exact h_lim_helper (Psi_fun (P * t0) + W.h_W t - W.h_W t0)
+        (fun n hn => (H.toric_heat hn hP).split_psi hn hP ht0 ht0_le)
     · exact h_lim_helper (phiRic (P * t0) + W.h_W t - W.h_W t0)
-        (fun n hn => H.IGauss_n_toric_split_phi hn hP ht0 ht0_le)
+        (fun n hn => (H.toric_heat hn hP).split_phi hn hP ht0 ht0_le)
 
 /-! ### Corollary 1: High-SNR Behavior of the Toric Riccati–De Bruijn Bounds -/
 
@@ -490,7 +519,7 @@ theorem c0_numeric_bounds :
 theorem corollary1_hi_snr {W : WienerChannelData} (H : ChannelInputs W)
     (N : FiniteNumericCertificates W) {t : ℝ} (ht : 0 < t) :
     ∃ c_Psi : ℝ,
-      Tendsto (fun r : ℝ => W.Psi r - (1 / 2 : ℝ) * Real.log r) atTop (𝓝 c_Psi) ∧
+      Tendsto (fun r : ℝ => Psi_fun r - (1 / 2 : ℝ) * Real.log r) atTop (𝓝 c_Psi) ∧
       (∀ ε > 0, ∀ᶠ P : ℝ in atTop,
         -c0 - ε ≤ W.I_Gauss P t - C_Lap P (W.h_W t)) ∧
       (∀ ε > 0, ∀ᶠ P : ℝ in atTop,
@@ -501,13 +530,13 @@ theorem corollary1_hi_snr {W : WienerChannelData} (H : ChannelInputs W)
       (-(16856 / 100000 : ℝ) ≤ -((1 / 2 : ℝ) * Real.log (Real.pi / Real.exp 1) + c_Psi)) ∧
       (-(24318 / 100000 : ℝ) ≤ -((1 / 2 : ℝ) * Real.log (Real.pi / Real.exp 1) + c_Psi) / Real.log 2) := by
   -- 1. Existence of `c_Psi` via monotone convergence on `[1, ∞)`
-  let g : ℝ → ℝ := fun r => W.Psi r - (1 / 2 : ℝ) * Real.log r
+  let g : ℝ → ℝ := fun r => Psi_fun r - (1 / 2 : ℝ) * Real.log r
   let c_Psi := sInf (g '' Set.Ici 1)
   have hg_anti : AntitoneOn g (Set.Ici 1) := by
     intro x hx y hy hxy
     rcases hxy.eq_or_lt with rfl | hlt
     · exact le_rfl
-    · exact (H.Psi_sub_half_log_strictAnti (Set.mem_Ioi.mpr (lt_of_lt_of_le zero_lt_one hx))
+    · exact (Psi_fun_sub_half_log_strictAnti (Set.mem_Ioi.mpr (lt_of_lt_of_le zero_lt_one hx))
         (Set.mem_Ioi.mpr (lt_of_lt_of_le zero_lt_one hy)) hlt).le
   have hg_tendsto : Tendsto g atTop (𝓝 c_Psi) := by
     rw [Metric.tendsto_atTop]
@@ -517,7 +546,7 @@ theorem corollary1_hi_snr {W : WienerChannelData} (H : ChannelInputs W)
     rcases exists_lt_of_csInf_lt hne hlt with ⟨y, ⟨r0, hr0, rfl⟩, hr0_lt⟩
     refine ⟨r0, fun r hr => ?_⟩
     have hr1 : 1 ≤ r := le_trans hr0 hr
-    have hge : c_Psi ≤ g r := csInf_le H.Psi_sub_half_log_bddBelow ⟨r, hr1, rfl⟩
+    have hge : c_Psi ≤ g r := csInf_le Psi_fun_sub_half_log_bddBelow ⟨r, hr1, rfl⟩
     have hle : g r ≤ g r0 := hg_anti hr0 hr1 hr
     rw [Real.dist_eq, abs_of_nonneg (sub_nonneg.mpr hge)]
     linarith
@@ -545,7 +574,7 @@ theorem corollary1_hi_snr {W : WienerChannelData} (H : ChannelInputs W)
   -- Certified bound on `c_Psi`
   obtain ⟨R, hR1, hR_le⟩ := N.partB5_psi_tail
   have hcPsi_le : c_Psi ≤ 96194 / 1000000 :=
-    le_trans (csInf_le H.Psi_sub_half_log_bddBelow ⟨R, hR1, rfl⟩) hR_le
+    le_trans (csInf_le Psi_fun_sub_half_log_bddBelow ⟨R, hR1, rfl⟩) hR_le
   -- Numeric bound on `½ ln(π/e) + c_Psi`
   have hpi_e_le : (1 / 2 : ℝ) * Real.log (Real.pi / Real.exp 1) ≤ 723655 / 10000000 := by
     have hpi : Real.pi < 3.141593 := Real.pi_lt_d6
@@ -621,14 +650,14 @@ theorem corollary1_hi_snr {W : WienerChannelData} (H : ChannelInputs W)
     linarith
   · -- Via `Ψ`
     intro ε hε
-    have hpsi_err : Tendsto (fun P : ℝ => (W.Psi (Real.sqrt P) - (1 / 2 : ℝ) * Real.log (Real.sqrt P)) - c_Psi)
+    have hpsi_err : Tendsto (fun P : ℝ => (Psi_fun (Real.sqrt P) - (1 / 2 : ℝ) * Real.log (Real.sqrt P)) - c_Psi)
         atTop (𝓝 0) := by
       have h1 : Tendsto (fun P : ℝ => g (Real.sqrt P) - c_Psi) atTop (𝓝 (c_Psi - c_Psi)) :=
         (hg_tendsto.comp hsqrt_atTop).sub tendsto_const_nhds
       simpa [g] using h1
     have htot : Tendsto (fun P : ℝ =>
         (Real.log (1 + P) - Real.log P) -
-        ((W.Psi (Real.sqrt P) - (1 / 2 : ℝ) * Real.log (Real.sqrt P)) - c_Psi) +
+        ((Psi_fun (Real.sqrt P) - (1 / 2 : ℝ) * Real.log (Real.sqrt P)) - c_Psi) +
         (W.h_W (Real.sqrt P)⁻¹ - (1 / 2 : ℝ) * Real.log (2 * Real.pi * Real.exp 1 * (Real.sqrt P)⁻¹)))
         atTop (𝓝 0) := by
       simpa using (h_log_ratio.sub hpsi_err).add h_hw_err
@@ -649,7 +678,7 @@ theorem corollary1_hi_snr {W : WienerChannelData} (H : ChannelInputs W)
       rw [mul_inv_eq_iff_eq_mul₀ (ne_of_gt hsqrt_pos), Real.mul_self_sqrt hP_pos.le]
     rw [hPt0] at hsplit
     have herr : -ε < (Real.log (1 + P) - Real.log P) -
-        ((W.Psi (Real.sqrt P) - (1 / 2 : ℝ) * Real.log (Real.sqrt P)) - c_Psi) +
+        ((Psi_fun (Real.sqrt P) - (1 / 2 : ℝ) * Real.log (Real.sqrt P)) - c_Psi) +
         (W.h_W (Real.sqrt P)⁻¹ - (1 / 2 : ℝ) * Real.log (2 * Real.pi * Real.exp 1 * (Real.sqrt P)⁻¹)) := by
       rw [Real.dist_eq, sub_zero, abs_lt] at hball
       exact hball.1

@@ -1,5 +1,7 @@
 import InfoTheory.PaperProofs.ClassicalCapacityAdditivityBoundsSupport.Basic
 import InfoTheory.PaperProofs.ClassicalCapacityAdditivityBoundsSupport.CitedInputs
+import InfoTheory.PaperProofs.ClassicalCapacityAdditivityBoundsSupport.SupportAndSteering
+import InfoTheory.PaperProofs.ClassicalCapacityAdditivityBoundsSupport.EBBoxAndChoi
 import InfoTheory.PaperProofs.ClassicalCapacityAdditivityBoundsSupport.PinchingAndChi2
 import Mathlib.Analysis.SpecialFunctions.Log.Deriv
 import Mathlib.Analysis.Calculus.MeanValue
@@ -371,32 +373,75 @@ theorem bBits_le_iff_radius_le {R R0 : ℝ}
   rw [div_le_div_iff_of_pos_right hlog2]
   exact bNat_strictAntiOn.le_iff_ge hR0 hR
 
-/-- **Corollary 1 (Entropic additivity thresholds for two-Kraus-operator channels):**
-    Under `KMNRComplementarity`, if `Ñ` has Kraus rank `≤ 2` with qubit-output complementary
-    channel `N^c` (so `minOutNat Ñ = minOutNat N^c = bNat R_{N^c}`):
-    1. If `S_{min,2}(Ñ) ≥ b_2(1/3)`, then `R_{N^c} ≤ 1/3`, so additivity holds against every
-       finite-dimensional partner `M̃` (via Theorem 1(3)).
-    2. If `M̃` also has Kraus rank `≤ 2` and `max(S_{min,2}(Ñ), S_{min,2}(M̃)) ≥ b_2(1/2)`,
-       then `min(R_{N^c}, R_{M^c}) ≤ 1/2`, so additivity holds (via Theorem 3(1)).
-    3. If `M̃` has Kraus rank `≤ 2` and both have `S_{min,2} ≥ b_2(√(3/7))`,
-       then `R_{N^c}, R_{M^c} ≤ √(3/7)`, so additivity holds (via Theorem 5(2)). -/
+/-- **Corollary 1(1) (Two-Kraus-operator `S_{min,2} ≥ h_2(1/3)` → strong additivity against EVERY partner):**
+    Under two-sided `KMNRComplementarity` and `ShorEBAdditivity` (for positive dimensions),
+    if `N : M_{d₁} → M_{d₂}` has `N.numKraus ≤ 2` and `S_{min,2}(N) ≥ b_2(1/3) = h_2(1/3)`,
+    then `additivityGap N M = 0` for EVERY positive-dimensional CPTP partner `M`. -/
+theorem cor_two_kraus_part1 {d₁ d₂ e₁ e₂ : ℕ}
+    (hd₁ : 0 < d₁) (hd₂ : 0 < d₂) (he₁ : 0 < e₁) (he₂ : 0 < e₂)
+    (hKMNR : KMNRComplementarity) (hShor : ShorEBAdditivity)
+    (N : QuantumChannel d₁ d₂) (hN : N.numKraus ≤ 2)
+    (M : QuantumChannel e₁ e₂)
+    (hEnt : bBits (1 / 3) ≤ minOutNat N / Real.log 2) :
+    additivityGap N M = 0 := by
+  obtain ⟨Nc, Mc, hMinN, hMinM, hTens⟩ := hKMNR.1 hd₁ hd₂ he₁ he₂ N M hN
+  have hR0 : 0 ≤ maxBlochRadius Nc := maxBlochRadius_nonneg hd₁ Nc
+  have hR1 : maxBlochRadius Nc ≤ 1 := maxBlochRadius_le_one hd₁ Nc
+  have hR_le : maxBlochRadius Nc ≤ 1 / 3 := by
+    have hEq : minOutNat Nc = bNat (maxBlochRadius Nc) := minOutNat_eq_bNat_maxBlochRadius hd₁ Nc
+    rw [hMinN, hEq] at hEnt
+    exact (bBits_le_iff_radius_le ⟨hR0, hR1⟩ ⟨by norm_num, by norm_num⟩).mp hEnt
+  have hplus : ∀ j : Fin 3, ((maxBlochRadius Nc : ℂ) • (1 : Matrix (Fin d₁) (Fin d₁) ℂ) + adjPauli Nc j).PosSemidef := by
+    intro j
+    let e : Fin 3 → ℝ := fun k => if k = j then 1 else 0
+    have he1 : normSq3 e = 1 := by fin_cases j <;> simp [normSq3, dot3, e, Fin.sum_univ_three]
+    have hsum : ∑ i : Fin 3, (e i : ℂ) • adjPauli Nc i = adjPauli Nc j := by
+      fin_cases j <;> simp [e, Fin.sum_univ_three]
+    have h := dirAdjPauli_add_radius_posSemidef Nc e he1
+    rwa [hsum] at h
+  have hminus : ∀ j : Fin 3, ((maxBlochRadius Nc : ℂ) • (1 : Matrix (Fin d₁) (Fin d₁) ℂ) - adjPauli Nc j).PosSemidef := by
+    intro j
+    let e : Fin 3 → ℝ := fun k => if k = j then -1 else 0
+    have he1 : normSq3 e = 1 := by fin_cases j <;> simp [normSq3, dot3, e, Fin.sum_univ_three]
+    have hsum : ∑ i : Fin 3, (e i : ℂ) • adjPauli Nc i = -adjPauli Nc j := by
+      fin_cases j <;> simp [e, Fin.sum_univ_three]
+    have h := dirAdjPauli_add_radius_posSemidef Nc e he1
+    rw [hsum, ← sub_eq_add_neg] at h
+    exact h
+  have hgap_c := (thm_eb_box_radius_third_strong_additivity hd₁ he₁ (Nat.lt_of_lt_of_le Nat.zero_lt_one (le_max_right _ _))
+    hShor Nc Mc hR0 (by linarith) hplus hminus).2.1
+  unfold additivityGap at hgap_c ⊢
+  rw [hMinN, hMinM, hTens]
+  exact hgap_c
+
+/-- **Corollary 1(2–3) (Two-sided complementarity transfer for pairs of two-Kraus-operator channels):**
+    Under two-sided `KMNRComplementarity` (positive dimensions), if BOTH `N` and `M` have
+    `numKraus ≤ 2`, there exist qubit-output complementary channels `Nc, Mc` with
+    `additivityGap N M = additivityGap Nc Mc`, and any bit-entropy lower bound
+    `bBits R0 ≤ minOutNat N / ln 2` converts directly to `maxBlochRadius Nc ≤ R0`
+    (and symmetrically for `M` and `Mc`). -/
 theorem cor_two_kraus_thresholds {d₁ d₂ e₁ e₂ : ℕ}
+    (hd₁ : 0 < d₁) (hd₂ : 0 < d₂) (he₁ : 0 < e₁) (he₂ : 0 < e₂)
     (hKMNR : KMNRComplementarity)
     (N : QuantumChannel d₁ d₂) (hN : N.numKraus ≤ 2)
-    (M : QuantumChannel e₁ e₂) :
-    ∃ (Nc : QuantumChannel d₁ 2),
+    (M : QuantumChannel e₁ e₂) (hM : M.numKraus ≤ 2) :
+    ∃ (Nc : QuantumChannel d₁ 2) (Mc : QuantumChannel e₁ 2),
       minOutNat N = minOutNat Nc ∧
-      additivityGap N M = additivityGap Nc M ∧
-      (∀ RN R0 : ℝ, RN ∈ Set.Icc (0 : ℝ) 1 → R0 ∈ Set.Icc (0 : ℝ) 1 →
-        minOutNat Nc = bNat RN →
-        bBits R0 ≤ minOutNat N / Real.log 2 →
-        RN ≤ R0) := by
-  obtain ⟨Nc, hMin, hTens⟩ := hKMNR N hN
-  refine ⟨Nc, hMin, ?_, ?_⟩
-  · unfold additivityGap; rw [hMin, hTens M]
-  · intro RN R0 hRN hR0 hEq hBits
-    rw [hMin, hEq] at hBits
-    exact (bBits_le_iff_radius_le hRN hR0).mp hBits
+      minOutNat M = minOutNat Mc ∧
+      additivityGap N M = additivityGap Nc Mc ∧
+      (∀ R0 : ℝ, R0 ∈ Set.Icc (0 : ℝ) 1 →
+        bBits R0 ≤ minOutNat N / Real.log 2 → maxBlochRadius Nc ≤ R0) ∧
+      (∀ S0 : ℝ, S0 ∈ Set.Icc (0 : ℝ) 1 →
+        bBits S0 ≤ minOutNat M / Real.log 2 → maxBlochRadius Mc ≤ S0) := by
+  obtain ⟨Nc, Mc, hMinN, hMinM, hTens⟩ := hKMNR.2 hd₁ hd₂ he₁ he₂ N M hN hM
+  refine ⟨Nc, Mc, hMinN, hMinM, ?_, ?_, ?_⟩
+  · unfold additivityGap; rw [hMinN, hMinM, hTens]
+  · intro R0 hR0 hBits
+    rw [hMinN, minOutNat_eq_bNat_maxBlochRadius hd₁ Nc] at hBits
+    exact (bBits_le_iff_radius_le ⟨maxBlochRadius_nonneg hd₁ Nc, maxBlochRadius_le_one hd₁ Nc⟩ hR0).mp hBits
+  · intro S0 hS0 hBits
+    rw [hMinM, minOutNat_eq_bNat_maxBlochRadius he₁ Mc] at hBits
+    exact (bBits_le_iff_radius_le ⟨maxBlochRadius_nonneg he₁ Mc, maxBlochRadius_le_one he₁ Mc⟩ hS0).mp hBits
 
 end
 end InfoTheory.PaperProofs.ClassicalCapacityAdditivityBounds

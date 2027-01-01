@@ -391,10 +391,10 @@ theorem boxRadius_ge_one_sub_norm {c u : Fin 3 → ℝ} (hc : normSq3 c < 1) (hu
     exact Real.sqrt_le_sqrt hsq
   linarith
 
-/-- **Theorem 1(2) (Off-center 7-outcome Pauli box criterion):**
+/-- **Theorem 1(2a) (Off-center 6-outcome Pauli box criterion, eq. (4)):**
     If `‖c‖² < 1`, `{u₁, u₂, u₃}` is an orthonormal frame in `ℝ³`, `w_j ≥ 0` satisfy
     `-w_j I ≤ u_j · A - (u_j · c) I ≤ w_j I`, and `∑_j w_j / t_j ≤ 1`, then `N` is a
-    measure-and-prepare channel with at most 7 outcomes (`IsMeasureAndPrepare N`). -/
+    measure-and-prepare channel with at most six outcomes (`IsMeasureAndPrepareLe 6 N`). -/
 theorem thm_eb_box_off_center {d : ℕ} (N : QuantumChannel d 2)
     (c : Fin 3 → ℝ) (hc : normSq3 c < 1)
     (u : Fin 3 → Fin 3 → ℝ)
@@ -407,285 +407,789 @@ theorem thm_eb_box_off_center {d : ℕ} (N : QuantumChannel d 2)
       ((w j : ℂ) • (1 : Matrix (Fin d) (Fin d) ℂ) -
         (dirAdjPauli N (u j) - (dot3 (u j) c : ℂ) • 1)).PosSemidef)
     (hbox : ∑ j : Fin 3, w j / boxRadius c (u j) ≤ 1) :
-    IsMeasureAndPrepare N := by
-  -- Define the 7 outcomes indexed by `Fin 7`:
-  -- 0, 1: j = 0 (+, -); 2, 3: j = 1 (+, -); 4, 5: j = 2 (+, -); 6: center outcome E₀.
+    IsMeasureAndPrepareLe 6 N := by
   let t : Fin 3 → ℝ := fun j => boxRadius c (u j)
   have ht_pos : ∀ j, 0 < t j := fun j => boxRadius_pos hc
-  let p : Fin 3 → ℝ := fun j => w j / t j
-  have hp_nn : ∀ j, 0 ≤ p j := fun j => div_nonneg (hw j) (ht_pos j).le
-  let s : ℝ := ∑ j : Fin 3, p j
-  have hs_le : s ≤ 1 := hbox
-  -- Effects for each axis `j` and sign `±1`:
-  let effAxis (j : Fin 3) (sgn : ℝ) : Matrix (Fin d) (Fin d) ℂ :=
-    if w j = 0 then 0
-    else ((1 / (2 * t j) : ℝ) : ℂ) •
-      ((w j : ℂ) • (1 : Matrix (Fin d) (Fin d) ℂ) +
-        (sgn : ℂ) • (dirAdjPauli N (u j) - (dot3 (u j) c : ℂ) • 1))
-  let eff0 : Matrix (Fin d) (Fin d) ℂ := ((1 - s : ℝ) : ℂ) • (1 : Matrix (Fin d) (Fin d) ℂ)
-  -- Prepared Bloch vectors: `c ± t_j u_j` (and `c` for outcome 6)
-  let vAxis (j : Fin 3) (sgn : ℝ) : Fin 3 → ℝ := fun k => c k + sgn * t j * u j k
-  have hvAxis_le : ∀ j sgn, sgn = 1 ∨ sgn = -1 → normSq3 (vAxis j sgn) ≤ 1 := by
-    intro j sgn hsgn
-    have hu1 : normSq3 (u j) = 1 := by simpa [normSq3] using hu_ortho j j
-    have hcalc : normSq3 (vAxis j sgn) =
-        normSq3 c + 2 * sgn * t j * dot3 (u j) c + (t j) ^ 2 := by
-      have h1 : normSq3 (vAxis j sgn) =
-          normSq3 c + 2 * sgn * t j * dot3 (u j) c + sgn ^ 2 * (t j) ^ 2 * normSq3 (u j) := by
-        unfold normSq3 dot3 vAxis
-        simp only [Fin.sum_univ_three]
-        ring
-      rw [h1, hu1, mul_one]
-      rcases hsgn with rfl | rfl <;> ring
-    rw [hcalc]
-    have ht_eq : (t j + |dot3 (u j) c|) ^ 2 = 1 - normSq3 c + (dot3 (u j) c) ^ 2 := by
-      have h : t j + |dot3 (u j) c| = Real.sqrt (1 - normSq3 c + (dot3 (u j) c) ^ 2) := by
-        unfold t boxRadius; ring
-      rw [h, Real.sq_sqrt (by linarith [sq_nonneg (dot3 (u j) c)])]
-    have habs : sgn * dot3 (u j) c ≤ |dot3 (u j) c| := by
-      rcases hsgn with rfl | rfl
-      · simpa using le_abs_self (dot3 (u j) c)
-      · simpa using neg_le_abs (dot3 (u j) c)
-    nlinarith [ht_pos j, sq_abs (dot3 (u j) c)]
-  let σAxis (j : Fin 3) (sgn : ℝ) (hsgn : sgn = 1 ∨ sgn = -1) : DensityMatrix 2 :=
-    ⟨qubitFromBloch (vAxis j sgn), (qubitFromBloch_posSemidef_iff _).mpr (hvAxis_le j sgn hsgn),
-      qubitFromBloch_trace _⟩
-  let σ0 : DensityMatrix 2 :=
-    ⟨qubitFromBloch c, (qubitFromBloch_posSemidef_iff c).mpr hc.le, qubitFromBloch_trace c⟩
-  let E : Fin 7 → Matrix (Fin d) (Fin d) ℂ
-    | 0 => effAxis 0 1
-    | 1 => effAxis 0 (-1)
-    | 2 => effAxis 1 1
-    | 3 => effAxis 1 (-1)
-    | 4 => effAxis 2 1
-    | 5 => effAxis 2 (-1)
-    | 6 => eff0
-  let σ : Fin 7 → DensityMatrix 2
-    | 0 => σAxis 0 1 (Or.inl rfl)
-    | 1 => σAxis 0 (-1) (Or.inr rfl)
-    | 2 => σAxis 1 1 (Or.inl rfl)
-    | 3 => σAxis 1 (-1) (Or.inr rfl)
-    | 4 => σAxis 2 1 (Or.inl rfl)
-    | 5 => σAxis 2 (-1) (Or.inr rfl)
-    | 6 => σ0
-  refine ⟨7, E, σ, ?_, ?_, ?_⟩
-  · -- 1. All 7 effects are PSD
-    intro i
-    have heff_psd : ∀ j, (effAxis j 1).PosSemidef ∧ (effAxis j (-1)).PosSemidef := by
-      intro j
-      dsimp only [effAxis]
-      split_ifs with hw0
-      · exact ⟨Matrix.PosSemidef.zero, Matrix.PosSemidef.zero⟩
-      · have hc_nn : (0 : ℂ) ≤ ((1 / (2 * t j) : ℝ) : ℂ) := by
-          have hpos : (0 : ℝ) < t j := ht_pos j
-          exact_mod_cast (by positivity : (0 : ℝ) ≤ 1 / (2 * t j))
-        refine ⟨?_, ?_⟩
-        · simpa [one_smul] using (hplus j).smul hc_nn
-        · have hsub : (w j : ℂ) • (1 : Matrix (Fin d) (Fin d) ℂ) +
-              ((-1 : ℝ) : ℂ) • (dirAdjPauli N (u j) - (dot3 (u j) c : ℂ) • 1) =
-              (w j : ℂ) • 1 - (dirAdjPauli N (u j) - (dot3 (u j) c : ℂ) • 1) := by
-            ext a b; simp; ring
-          rw [hsub]
-          exact (hminus j).smul hc_nn
-    fin_cases i
-    · exact (heff_psd 0).1
-    · exact (heff_psd 0).2
-    · exact (heff_psd 1).1
-    · exact (heff_psd 1).2
-    · exact (heff_psd 2).1
-    · exact (heff_psd 2).2
-    · have h1s : (0 : ℂ) ≤ ((1 - s : ℝ) : ℂ) := by exact_mod_cast (by linarith : (0 : ℝ) ≤ 1 - s)
-      exact Matrix.PosSemidef.one.smul h1s
-  · -- 2. Effects sum to 1
-    have hpair : ∀ j : Fin 3, effAxis j 1 + effAxis j (-1) = (p j : ℂ) • (1 : Matrix (Fin d) (Fin d) ℂ) := by
-      intro j
-      dsimp only [effAxis, p]
-      split_ifs with hw0
-      · simp [hw0]
-      · ext a b
-        have htne : (t j : ℂ) ≠ 0 := by exact_mod_cast (ht_pos j).ne'
-        simp only [Matrix.add_apply, Matrix.smul_apply, smul_eq_mul, Matrix.sub_apply]
-        push_cast; field_simp; ring
-    rw [Fin.sum_univ_seven]
-    simp only [E]
-    have hsum7 : effAxis 0 1 + effAxis 0 (-1) + effAxis 1 1 + effAxis 1 (-1) +
-        effAxis 2 1 + effAxis 2 (-1) + eff0 =
-        (effAxis 0 1 + effAxis 0 (-1)) + (effAxis 1 1 + effAxis 1 (-1)) +
-        (effAxis 2 1 + effAxis 2 (-1)) + eff0 := by abel
-    rw [hsum7, hpair 0, hpair 1, hpair 2]
+  -- Helper: when `w j = 0`, `dirAdjPauli N (u j) - (u_j · c) I = 0`
+  have hw0_eq : ∀ j : Fin 3, w j = 0 →
+      dirAdjPauli N (u j) - (dot3 (u j) c : ℂ) • (1 : Matrix (Fin d) (Fin d) ℂ) = 0 := by
+    intro j hwj
+    have hp0 := hplus j; have hm0 := hminus j
+    rw [hwj] at hp0 hm0
+    simp only [Complex.ofReal_zero, zero_smul, zero_add, zero_sub] at hp0 hm0
+    set D := dirAdjPauli N (u j) - (dot3 (u j) c : ℂ) • (1 : Matrix (Fin d) (Fin d) ℂ)
+    have hquad0 : ∀ v : Fin d → ℂ, star v ⬝ᵥ (D *ᵥ v) = 0 := fun v => by
+      have h1 := (Matrix.posSemidef_iff_dotProduct_mulVec.mp hp0).2 v
+      have h2 := (Matrix.posSemidef_iff_dotProduct_mulVec.mp hm0).2 v
+      simp only [Matrix.neg_mulVec, dotProduct_neg] at h2
+      exact le_antisymm (neg_nonneg.mp h2) h1
     ext a b
-    simp only [eff0, s, Fin.sum_univ_three, Matrix.add_apply, Matrix.smul_apply, smul_eq_mul]
-    push_cast; ring
-  · -- 3. Exact measure-and-prepare reconstruction `N(ρ) = ∑_i Tr(ρ E_i) σ_i`
-    intro ρ
-    -- Orthonormal frame completeness: `∑_j (u_j · x) u_j = x` (by Gram matrix `Uᵀ U = I_3 → U Uᵀ = I_3`)
-    let U : Matrix (Fin 3) (Fin 3) ℝ := Matrix.of fun i j => u i j
-    have hUUT : U * Uᵀ = 1 := by
-      ext i j
-      simp only [Matrix.mul_apply, Matrix.transpose_apply, U, Matrix.of_apply, Matrix.one_apply]
-      exact hu_ortho i j
-    have hUTU : Uᵀ * U = 1 := mul_eq_one_comm.mp hUUT
-    have hframe : ∀ (x : Fin 3 → ℂ) (k : Fin 3),
-        ∑ j : Fin 3, (u j k : ℂ) * (∑ l : Fin 3, (u j l : ℂ) * x l) = x k := by
-      intro x k
-      calc ∑ j : Fin 3, (u j k : ℂ) * (∑ l : Fin 3, (u j l : ℂ) * x l)
-          = ∑ l : Fin 3, (∑ j : Fin 3, (u j k : ℂ) * (u j l : ℂ)) * x l := by
-            simp_rw [Finset.mul_sum]; rw [Finset.sum_comm]
-            refine Finset.sum_congr rfl fun l _ => by rw [Finset.sum_mul]; refine Finset.sum_congr rfl fun j _ => by ring
-        _ = ∑ l : Fin 3, (((Uᵀ * U) k l : ℝ) : ℂ) * x l := by
-            refine Finset.sum_congr rfl fun l _ => ?_
-            congr 1; simp [U, Matrix.mul_apply]
-        _ = x k := by
-            simp [hUTU, Matrix.one_apply, apply_ite]
-    -- When `w j = 0`, `dirAdjPauli N (u j) - (u_j · c) I = 0`!
-    have hw0_eq : ∀ j : Fin 3, w j = 0 →
-        dirAdjPauli N (u j) - (dot3 (u j) c : ℂ) • (1 : Matrix (Fin d) (Fin d) ℂ) = 0 := by
-      intro j hwj
-      have hp0 := hplus j
-      have hm0 := hminus j
-      rw [hwj] at hp0 hm0
+    let x : Fin d → ℂ := Pi.single a (1 : ℂ)
+    let y : Fin d → ℂ := Pi.single b (1 : ℂ)
+    have hDab : D a b = star x ⬝ᵥ (D *ᵥ y) := by simp [dotProduct, Matrix.mulVec, x, y, Pi.single_apply]
+    rw [hDab]
+    have hpol : (4 : ℂ) * (star x ⬝ᵥ (D *ᵥ y)) =
+        (star (x + y) ⬝ᵥ (D *ᵥ (x + y))) - (star (x - y) ⬝ᵥ (D *ᵥ (x - y))) -
+        Complex.I * (star (x + Complex.I • y) ⬝ᵥ (D *ᵥ (x + Complex.I • y))) +
+        Complex.I * (star (x - Complex.I • y) ⬝ᵥ (D *ᵥ (x - Complex.I • y))) := by
+      simp only [star_add, star_sub, star_smul, Complex.star_def, Complex.conj_I,
+        Matrix.mulVec_add, Matrix.mulVec_sub, Matrix.mulVec_smul,
+        add_dotProduct, sub_dotProduct, smul_dotProduct, dotProduct_add, dotProduct_sub,
+        dotProduct_smul, smul_eq_mul]
+      ring_nf; simp [Complex.I_sq]; ring
+    rw [hquad0 (x + y), hquad0 (x - y), hquad0 (x + Complex.I • y), hquad0 (x - Complex.I • y)] at hpol
+    simp only [sub_zero, mul_zero, add_zero] at hpol
+    exact (mul_eq_zero.mp hpol).resolve_left (by norm_num)
+  -- Orthonormal frame completeness: `∑_j (u_j · x) u_j = x`
+  let U : Matrix (Fin 3) (Fin 3) ℝ := Matrix.of fun i j => u i j
+  have hUUT : U * Uᵀ = 1 := by
+    ext i j
+    simp only [Matrix.mul_apply, Matrix.transpose_apply, U, Matrix.of_apply, Matrix.one_apply]
+    exact hu_ortho i j
+  have hUTU : Uᵀ * U = 1 := mul_eq_one_comm.mp hUUT
+  have hframe : ∀ (x : Fin 3 → ℂ) (k : Fin 3),
+      ∑ j : Fin 3, (u j k : ℂ) * (∑ l : Fin 3, (u j l : ℂ) * x l) = x k := by
+    intro x k
+    calc ∑ j : Fin 3, (u j k : ℂ) * (∑ l : Fin 3, (u j l : ℂ) * x l)
+        = ∑ l : Fin 3, (∑ j : Fin 3, (u j k : ℂ) * (u j l : ℂ)) * x l := by
+          simp_rw [Finset.mul_sum]; rw [Finset.sum_comm]
+          refine Finset.sum_congr rfl fun l _ => by rw [Finset.sum_mul]; refine Finset.sum_congr rfl fun j _ => by ring
+      _ = ∑ l : Fin 3, (((Uᵀ * U) k l : ℝ) : ℂ) * x l := by
+          refine Finset.sum_congr rfl fun l _ => ?_
+          congr 1; simp [U, Matrix.mul_apply]
+      _ = x k := by simp [hUTU, Matrix.one_apply, apply_ite]
+  have hcoeff : ∀ (ρ : Matrix (Fin d) (Fin d) ℂ) (k : Fin 3),
+      ∑ j : Fin 3, (ρ * (dirAdjPauli N (u j) - (dot3 (u j) c : ℂ) • 1)).trace * (u j k : ℂ) =
+      (ρ * adjPauli N k).trace - (c k : ℂ) * ρ.trace := by
+    intro ρ k
+    have hterm : ∀ j : Fin 3,
+        (ρ * (dirAdjPauli N (u j) - (dot3 (u j) c : ℂ) • 1)).trace =
+        ∑ l : Fin 3, (u j l : ℂ) * ((ρ * adjPauli N l).trace - (c l : ℂ) * ρ.trace) := by
+      intro j
+      unfold dirAdjPauli dot3
+      simp only [Fin.sum_univ_three, Matrix.mul_sub, Matrix.mul_add, Matrix.mul_smul,
+        Matrix.mul_one, Matrix.trace_sub, Matrix.trace_add, Matrix.trace_smul, smul_eq_mul,
+        Complex.ofReal_add, Complex.ofReal_mul]
+      ring
+    simp_rw [hterm]
+    have hswap : ∑ j : Fin 3, (∑ l : Fin 3, (u j l : ℂ) * ((ρ * adjPauli N l).trace - (c l : ℂ) * ρ.trace)) * (u j k : ℂ) =
+        ∑ j : Fin 3, (u j k : ℂ) * (∑ l : Fin 3, (u j l : ℂ) * ((ρ * adjPauli N l).trace - (c l : ℂ) * ρ.trace)) :=
+      Finset.sum_congr rfl fun j _ => mul_comm _ _
+    rw [hswap]
+    exact hframe (fun l => (ρ * adjPauli N l).trace - (c l : ℂ) * ρ.trace) k
+  set σsum : ℝ := ∑ j : Fin 3, w j / t j
+  have hσ_nn : 0 ≤ σsum := Finset.sum_nonneg fun j _ => div_nonneg (hw j) (ht_pos j).le
+  by_cases hσ0 : σsum = 0
+  · -- Degenerate constant channel (`w_1 = w_2 = w_3 = 0`): 1 outcome ≤ 6!
+    have hw_all0 : ∀ j : Fin 3, w j = 0 := by
+      intro j
+      have hle := Finset.single_le_sum (f := fun k => w k / t k)
+        (fun k _ => div_nonneg (hw k) (ht_pos k).le) (Finset.mem_univ j)
+      have hdiv0 : w j / t j = 0 := le_antisymm (le_trans hle (le_of_eq hσ0)) (div_nonneg (hw j) (ht_pos j).le)
+      exact (div_eq_zero_iff.mp hdiv0).resolve_right (ht_pos j).ne'
+    let σc : DensityMatrix 2 :=
+      ⟨qubitFromBloch c, (qubitFromBloch_posSemidef_iff c).mpr hc.le, qubitFromBloch_trace c⟩
+    refine ⟨1, by norm_num, fun _ => 1, fun _ => σc, fun _ => Matrix.PosSemidef.one, by simp, fun ρ => ?_⟩
+    simp only [Finset.univ_unique, Fin.default_eq_zero, Finset.sum_singleton, Matrix.mul_one, σc]
+    conv_lhs => rw [QubitOutputEntanglementBreaking.pauli_expansion (N.applyMat ρ)]
+    simp_rw [QubitOutputEntanglementBreaking.trace_applyMat,
+      QubitOutputEntanglementBreaking.trace_applyMat_mul_pauli]
+    have htr_c : ∀ k : Fin 3, (ρ * adjPauli N k).trace = (c k : ℂ) * ρ.trace := by
+      intro k
+      have hk := hcoeff ρ k
+      have hzero : ∑ j : Fin 3, (ρ * (dirAdjPauli N (u j) - (dot3 (u j) c : ℂ) • 1)).trace * (u j k : ℂ) = 0 := by
+        refine Finset.sum_eq_zero fun j _ => ?_
+        rw [hw0_eq j (hw_all0 j), Matrix.mul_zero, Matrix.trace_zero, zero_mul]
+      rw [hzero] at hk
+      exact sub_eq_zero.mp hk.symm
+    ext a b
+    simp only [qubitFromBloch, Fin.sum_univ_three, htr_c, Matrix.add_apply, Matrix.smul_apply, smul_eq_mul]
+    ring
+  · -- Active-axis reallocation: `p_j = (w_j / t_j) / σsum`, `τ_j = σsum * t_j ≤ t_j`, 6 outcomes!
+    have hσ_pos : 0 < σsum := lt_of_le_of_ne hσ_nn (Ne.symm hσ0)
+    have hσ_le : σsum ≤ 1 := hbox
+    let p : Fin 3 → ℝ := fun j => (w j / t j) / σsum
+    let τ : Fin 3 → ℝ := fun j => σsum * t j
+    have hτ_pos : ∀ j, 0 < τ j := fun j => mul_pos hσ_pos (ht_pos j)
+    have hτ_le : ∀ j, τ j ≤ t j := fun j => by
+      dsimp only [τ]; nlinarith [ht_pos j]
+    let effAxis (j : Fin 3) (sgn : ℝ) : Matrix (Fin d) (Fin d) ℂ :=
+      if w j = 0 then 0
+      else ((1 / (2 * τ j) : ℝ) : ℂ) •
+        ((w j : ℂ) • (1 : Matrix (Fin d) (Fin d) ℂ) +
+          (sgn : ℂ) • (dirAdjPauli N (u j) - (dot3 (u j) c : ℂ) • 1))
+    let vAxis (j : Fin 3) (sgn : ℝ) : Fin 3 → ℝ := fun k => c k + sgn * τ j * u j k
+    have hvAxis_le : ∀ j sgn, sgn = 1 ∨ sgn = -1 → normSq3 (vAxis j sgn) ≤ 1 := by
+      intro j sgn hsgn
+      have hu1 : normSq3 (u j) = 1 := by simpa [normSq3] using hu_ortho j j
+      have hcalc : normSq3 (vAxis j sgn) =
+          normSq3 c + 2 * sgn * τ j * dot3 (u j) c + (τ j) ^ 2 := by
+        have h1 : normSq3 (vAxis j sgn) =
+            normSq3 c + 2 * sgn * τ j * dot3 (u j) c + sgn ^ 2 * (τ j) ^ 2 * normSq3 (u j) := by
+          unfold normSq3 dot3 vAxis
+          simp only [Fin.sum_univ_three]
+          ring
+        rw [h1, hu1, mul_one]
+        rcases hsgn with rfl | rfl <;> ring
+      rw [hcalc]
+      have ht_eq : (t j + |dot3 (u j) c|) ^ 2 = 1 - normSq3 c + (dot3 (u j) c) ^ 2 := by
+        have h : t j + |dot3 (u j) c| = Real.sqrt (1 - normSq3 c + (dot3 (u j) c) ^ 2) := by
+          unfold t boxRadius; ring
+        rw [h, Real.sq_sqrt (by linarith [sq_nonneg (dot3 (u j) c)])]
+      have habs : sgn * dot3 (u j) c ≤ |dot3 (u j) c| := by
+        rcases hsgn with rfl | rfl
+        · simpa using le_abs_self (dot3 (u j) c)
+        · simpa using neg_le_abs (dot3 (u j) c)
+      nlinarith [hτ_pos j, hτ_le j, ht_pos j, sq_abs (dot3 (u j) c), abs_nonneg (dot3 (u j) c)]
+    let σAxis (j : Fin 3) (sgn : ℝ) (hsgn : sgn = 1 ∨ sgn = -1) : DensityMatrix 2 :=
+      ⟨qubitFromBloch (vAxis j sgn), (qubitFromBloch_posSemidef_iff _).mpr (hvAxis_le j sgn hsgn),
+        qubitFromBloch_trace _⟩
+    let E : Fin 6 → Matrix (Fin d) (Fin d) ℂ
+      | 0 => effAxis 0 1
+      | 1 => effAxis 0 (-1)
+      | 2 => effAxis 1 1
+      | 3 => effAxis 1 (-1)
+      | 4 => effAxis 2 1
+      | 5 => effAxis 2 (-1)
+    let σ : Fin 6 → DensityMatrix 2
+      | 0 => σAxis 0 1 (Or.inl rfl)
+      | 1 => σAxis 0 (-1) (Or.inr rfl)
+      | 2 => σAxis 1 1 (Or.inl rfl)
+      | 3 => σAxis 1 (-1) (Or.inr rfl)
+      | 4 => σAxis 2 1 (Or.inl rfl)
+      | 5 => σAxis 2 (-1) (Or.inr rfl)
+    refine ⟨6, le_rfl, E, σ, ?_, ?_, ?_⟩
+    · intro i
+      have heff_psd : ∀ j, (effAxis j 1).PosSemidef ∧ (effAxis j (-1)).PosSemidef := by
+        intro j
+        dsimp only [effAxis]
+        split_ifs with hw0
+        · exact ⟨Matrix.PosSemidef.zero, Matrix.PosSemidef.zero⟩
+        · have hc_nn : (0 : ℂ) ≤ ((1 / (2 * τ j) : ℝ) : ℂ) := by
+            have hpos : (0 : ℝ) < τ j := hτ_pos j
+            exact_mod_cast (by positivity : (0 : ℝ) ≤ 1 / (2 * τ j))
+          refine ⟨?_, ?_⟩
+          · simpa [one_smul] using (hplus j).smul hc_nn
+          · have hsub : (w j : ℂ) • (1 : Matrix (Fin d) (Fin d) ℂ) +
+                ((-1 : ℝ) : ℂ) • (dirAdjPauli N (u j) - (dot3 (u j) c : ℂ) • 1) =
+                (w j : ℂ) • 1 - (dirAdjPauli N (u j) - (dot3 (u j) c : ℂ) • 1) := by
+              ext a b; simp; ring
+            rw [hsub]
+            exact (hminus j).smul hc_nn
+      fin_cases i
+      · exact (heff_psd 0).1
+      · exact (heff_psd 0).2
+      · exact (heff_psd 1).1
+      · exact (heff_psd 1).2
+      · exact (heff_psd 2).1
+      · exact (heff_psd 2).2
+    · have hpair : ∀ j : Fin 3, effAxis j 1 + effAxis j (-1) = (p j : ℂ) • (1 : Matrix (Fin d) (Fin d) ℂ) := by
+        intro j
+        dsimp only [effAxis, p, τ]
+        split_ifs with hw0
+        · simp [hw0]
+        · ext a b
+          have htne : (t j : ℂ) ≠ 0 := by exact_mod_cast (ht_pos j).ne'
+          have hσne : (σsum : ℂ) ≠ 0 := by exact_mod_cast hσ_pos.ne'
+          simp only [Matrix.add_apply, Matrix.smul_apply, smul_eq_mul, Matrix.sub_apply]
+          push_cast; field_simp; ring
+      have hp_sum : p 0 + p 1 + p 2 = 1 := by
+        dsimp only [p]
+        have hσne : σsum ≠ 0 := hσ_pos.ne'
+        have hs : w 0 / t 0 + w 1 / t 1 + w 2 / t 2 = σsum := by
+          simp only [σsum, Fin.sum_univ_three]
+        field_simp
+        linarith
+      rw [Fin.sum_univ_six]
+      simp only [E]
+      have hsum6 : effAxis 0 1 + effAxis 0 (-1) + effAxis 1 1 + effAxis 1 (-1) +
+          effAxis 2 1 + effAxis 2 (-1) =
+          (effAxis 0 1 + effAxis 0 (-1)) + (effAxis 1 1 + effAxis 1 (-1)) +
+          (effAxis 2 1 + effAxis 2 (-1)) := by abel
+      rw [hsum6, hpair 0, hpair 1, hpair 2]
+      ext a b
+      simp only [Matrix.add_apply, Matrix.smul_apply, smul_eq_mul]
+      have hpc : (p 0 : ℂ) + (p 1 : ℂ) + (p 2 : ℂ) = 1 := by exact_mod_cast hp_sum
+      linear_combination hpc * (1 : Matrix (Fin d) (Fin d) ℂ) a b
+    · intro ρ
+      have hpair_out : ∀ j : Fin 3,
+          (ρ * effAxis j 1).trace • (σAxis j 1 (Or.inl rfl)).mat +
+          (ρ * effAxis j (-1)).trace • (σAxis j (-1) (Or.inr rfl)).mat =
+          ((p j : ℂ) * ρ.trace) • qubitFromBloch c +
+          (1 / 2 : ℂ) • (∑ k : Fin 3,
+            ((ρ * (dirAdjPauli N (u j) - (dot3 (u j) c : ℂ) • 1)).trace * (u j k : ℂ)) • pauli k) := by
+        intro j
+        dsimp only [effAxis, σAxis, p, vAxis, τ]
+        split_ifs with hw0
+        · rw [hw0, hw0_eq j hw0]; simp
+        · have htne : (t j : ℂ) ≠ 0 := by exact_mod_cast (ht_pos j).ne'
+          have hσne : (σsum : ℂ) ≠ 0 := by exact_mod_cast hσ_pos.ne'
+          set Δ := (ρ * (dirAdjPauli N (u j) - (dot3 (u j) c : ℂ) • 1)).trace
+          have htr_p : (ρ * (((1 / (2 * (σsum * t j)) : ℝ) : ℂ) •
+              ((w j : ℂ) • (1 : Matrix (Fin d) (Fin d) ℂ) +
+                ((1 : ℝ) : ℂ) • (dirAdjPauli N (u j) - (dot3 (u j) c : ℂ) • 1)))).trace =
+              (1 / (2 * ((σsum : ℂ) * (t j : ℂ)))) * ((w j : ℂ) * ρ.trace + Δ) := by
+            simp only [Matrix.mul_smul, Matrix.mul_add, Matrix.mul_one, Matrix.trace_smul,
+              Matrix.trace_add, smul_eq_mul, Δ]
+            push_cast; ring
+          have htr_m : (ρ * (((1 / (2 * (σsum * t j)) : ℝ) : ℂ) •
+              ((w j : ℂ) • (1 : Matrix (Fin d) (Fin d) ℂ) +
+                ((-1 : ℝ) : ℂ) • (dirAdjPauli N (u j) - (dot3 (u j) c : ℂ) • 1)))).trace =
+              (1 / (2 * ((σsum : ℂ) * (t j : ℂ)))) * ((w j : ℂ) * ρ.trace - Δ) := by
+            simp only [Matrix.mul_smul, Matrix.mul_add, Matrix.mul_one, Matrix.trace_smul,
+              Matrix.trace_add, smul_eq_mul, Δ]
+            push_cast; ring
+          rw [htr_p, htr_m]
+          ext a b
+          simp only [qubitFromBloch, Matrix.add_apply, Matrix.smul_apply, Matrix.sum_apply,
+            smul_eq_mul, Fin.sum_univ_three]
+          push_cast; field_simp; ring
+      have hp_sum : (p 0 : ℂ) + (p 1 : ℂ) + (p 2 : ℂ) = 1 := by
+        have h1 : p 0 + p 1 + p 2 = 1 := by
+          dsimp only [p]
+          have hσne : σsum ≠ 0 := hσ_pos.ne'
+          have hs : w 0 / t 0 + w 1 / t 1 + w 2 / t 2 = σsum := by
+            simp only [σsum, Fin.sum_univ_three]
+          field_simp; linarith
+        exact_mod_cast h1
+      conv_lhs => rw [QubitOutputEntanglementBreaking.pauli_expansion (N.applyMat ρ)]
+      simp_rw [QubitOutputEntanglementBreaking.trace_applyMat,
+        QubitOutputEntanglementBreaking.trace_applyMat_mul_pauli]
+      rw [Fin.sum_univ_six]
+      simp only [E, σ]
+      have hgrp :
+          (ρ * effAxis 0 1).trace • (σAxis 0 1 (Or.inl rfl)).mat +
+          (ρ * effAxis 0 (-1)).trace • (σAxis 0 (-1) (Or.inr rfl)).mat +
+          (ρ * effAxis 1 1).trace • (σAxis 1 1 (Or.inl rfl)).mat +
+          (ρ * effAxis 1 (-1)).trace • (σAxis 1 (-1) (Or.inr rfl)).mat +
+          (ρ * effAxis 2 1).trace • (σAxis 2 1 (Or.inl rfl)).mat +
+          (ρ * effAxis 2 (-1)).trace • (σAxis 2 (-1) (Or.inr rfl)).mat =
+          ((ρ * effAxis 0 1).trace • (σAxis 0 1 (Or.inl rfl)).mat +
+           (ρ * effAxis 0 (-1)).trace • (σAxis 0 (-1) (Or.inr rfl)).mat) +
+          ((ρ * effAxis 1 1).trace • (σAxis 1 1 (Or.inl rfl)).mat +
+           (ρ * effAxis 1 (-1)).trace • (σAxis 1 (-1) (Or.inr rfl)).mat) +
+          ((ρ * effAxis 2 1).trace • (σAxis 2 1 (Or.inl rfl)).mat +
+           (ρ * effAxis 2 (-1)).trace • (σAxis 2 (-1) (Or.inr rfl)).mat) := by abel
+      rw [hgrp, hpair_out 0, hpair_out 1, hpair_out 2]
+      ext a b
+      have hc0 := hcoeff ρ 0
+      have hc1 := hcoeff ρ 1
+      have hc2 := hcoeff ρ 2
+      simp only [Fin.sum_univ_three] at hc0 hc1 hc2
+      simp only [qubitFromBloch, Fin.sum_univ_three, Matrix.add_apply, Matrix.smul_apply,
+        Matrix.sum_apply, smul_eq_mul]
+      linear_combination
+        -(1 / 2 : ℂ) * pauli 0 a b * hc0 -
+        (1 / 2 : ℂ) * pauli 1 a b * hc1 -
+        (1 / 2 : ℂ) * pauli 2 a b * hc2 -
+        (1 / 2 : ℂ) * ρ.trace * ((1 : Matrix (Fin 2) (Fin 2) ℂ) a b +
+          ((c 0 : ℂ) * pauli 0 a b + (c 1 : ℂ) * pauli 1 a b + (c 2 : ℂ) * pauli 2 a b)) * (hp_sum - 1)
+
+/-- **Theorem 1(2b) (Shifted-center aligned box criterion, eq. (5)):**
+    When `u₀` is aligned with `c` so that `c = s • u₀` (`s ∈ [0, 1)`), the strictly weaker
+    condition `w₀ + √(s² + (w₁ + w₂)²) ≤ 1` implies `IsMeasureAndPrepareLe 6 N`. -/
+theorem thm_eb_box_aligned {d : ℕ} (N : QuantumChannel d 2)
+    (s : ℝ) (hs0 : 0 ≤ s) (hs1 : s < 1)
+    (u : Fin 3 → Fin 3 → ℝ)
+    (hu_ortho : ∀ i j : Fin 3, dot3 (u i) (u j) = if i = j then 1 else 0)
+    (w : Fin 3 → ℝ) (hw : ∀ j : Fin 3, 0 ≤ w j)
+    (hplus : ∀ j : Fin 3,
+      ((w j : ℂ) • (1 : Matrix (Fin d) (Fin d) ℂ) +
+        (dirAdjPauli N (u j) - (dot3 (u j) (fun k => s * u 0 k) : ℂ) • 1)).PosSemidef)
+    (hminus : ∀ j : Fin 3,
+      ((w j : ℂ) • (1 : Matrix (Fin d) (Fin d) ℂ) -
+        (dirAdjPauli N (u j) - (dot3 (u j) (fun k => s * u 0 k) : ℂ) • 1)).PosSemidef)
+    (halign : w 0 + Real.sqrt (s ^ 2 + (w 1 + w 2) ^ 2) ≤ 1) :
+    IsMeasureAndPrepareLe 6 N := by
+  let c : Fin 3 → ℝ := fun k => s * u 0 k
+  have hc_normSq : normSq3 c = s ^ 2 := by
+    have h00 : normSq3 (u 0) = 1 := by simpa [normSq3] using hu_ortho 0 0
+    unfold normSq3 dot3 c at *
+    simp only [Fin.sum_univ_three] at h00 ⊢
+    nlinarith
+  have hc_lt : normSq3 c < 1 := by rw [hc_normSq]; nlinarith
+  have hdot_c : ∀ j : Fin 3, dot3 (u j) c = if j = 0 then s else 0 := by
+    intro j
+    have h : dot3 (u j) c = s * dot3 (u j) (u 0) := by
+      unfold dot3 c; simp only [Fin.sum_univ_three]; ring
+    rw [h, hu_ortho j 0]
+    split_ifs <;> ring
+  by_cases hw0 : w 0 = 0
+  · -- When `w₀ = 0`, `√(s² + (w₁ + w₂)²) ≤ 1` coincides with `w₁/√(1-s²) + w₂/√(1-s²) ≤ 1`!
+    refine thm_eb_box_off_center N c hc_lt u hu_ortho w hw hplus hminus ?_
+    have hsq : s ^ 2 + (w 1 + w 2) ^ 2 ≤ 1 := by
+      have h1 : Real.sqrt (s ^ 2 + (w 1 + w 2) ^ 2) ≤ 1 := by linarith
+      have h2 := Real.sq_sqrt (by positivity : (0 : ℝ) ≤ s ^ 2 + (w 1 + w 2) ^ 2)
+      nlinarith [Real.sqrt_nonneg (s ^ 2 + (w 1 + w 2) ^ 2)]
+    have hrad1 : boxRadius c (u 1) = Real.sqrt (1 - s ^ 2) := by
+      unfold boxRadius; rw [hc_normSq, hdot_c 1]; simp
+    have hrad2 : boxRadius c (u 2) = Real.sqrt (1 - s ^ 2) := by
+      unfold boxRadius; rw [hc_normSq, hdot_c 2]; simp
+    have hpos : 0 < Real.sqrt (1 - s ^ 2) := Real.sqrt_pos.mpr (by nlinarith)
+    simp only [Fin.sum_univ_three, hw0, zero_div, zero_add, hrad1, hrad2, ← add_div]
+    rw [div_le_one hpos]
+    have hsq1 : (w 1 + w 2) ^ 2 ≤ 1 - s ^ 2 := by linarith
+    have hsq2 : Real.sqrt (1 - s ^ 2) ^ 2 = 1 - s ^ 2 := Real.sq_sqrt (by nlinarith)
+    nlinarith [hw 1, hw 2, Real.sqrt_nonneg (1 - s ^ 2)]
+  · by_cases hw12 : w 1 + w 2 = 0
+    · -- When `w₁ = w₂ = 0`, `w₀ + s ≤ 1` coincides with `w₀ / (1 - s) ≤ 1`!
+      have hw1 : w 1 = 0 := by linarith [hw 1, hw 2]
+      have hw2 : w 2 = 0 := by linarith [hw 1, hw 2]
+      refine thm_eb_box_off_center N c hc_lt u hu_ortho w hw hplus hminus ?_
+      have hrad0 : boxRadius c (u 0) = 1 - s := by
+        unfold boxRadius
+        rw [hc_normSq, hdot_c 0]
+        simp [abs_of_nonneg hs0]
+      simp only [Fin.sum_univ_three, hw1, hw2, zero_div, add_zero, hrad0]
+      rw [div_le_one (by linarith)]
+      have hss : s ≤ Real.sqrt (s ^ 2 + (w 1 + w 2) ^ 2) := by
+        rw [hw12]; simp [Real.sqrt_sq hs0]
+      linarith
+    · -- Main case: `w₀ > 0` and `w₁ + w₂ > 0`, forcing `w₀ < 1`!
+      have hw0_pos : 0 < w 0 := lt_of_le_of_ne (hw 0) (Ne.symm hw0)
+      have hw12_pos : 0 < w 1 + w 2 := lt_of_le_of_ne (add_nonneg (hw 1) (hw 2)) (Ne.symm hw12)
+      have hrt_pos : 0 < Real.sqrt (s ^ 2 + (w 1 + w 2) ^ 2) :=
+        Real.sqrt_pos.mpr (by positivity)
+      have hw0_lt1 : w 0 < 1 := by linarith
+      have h1w0_pos : 0 < 1 - w 0 := by linarith
+      have hsq_align : s ^ 2 + (w 1 + w 2) ^ 2 ≤ (1 - w 0) ^ 2 := by
+        have h1 : Real.sqrt (s ^ 2 + (w 1 + w 2) ^ 2) ≤ 1 - w 0 := by linarith
+        have h2 := Real.sq_sqrt (by positivity : (0 : ℝ) ≤ s ^ 2 + (w 1 + w 2) ^ 2)
+        nlinarith [Real.sqrt_nonneg (s ^ 2 + (w 1 + w 2) ^ 2)]
+      -- Helper: when `w j = 0`, `dirAdjPauli N (u j) - (u_j · c) I = 0`
+      have hwj0_eq : ∀ j : Fin 3, w j = 0 →
+          dirAdjPauli N (u j) - (dot3 (u j) c : ℂ) • (1 : Matrix (Fin d) (Fin d) ℂ) = 0 := by
+        intro j hwj
+        have hp0 := hplus j; have hm0 := hminus j
+        rw [hwj] at hp0 hm0
+        simp only [Complex.ofReal_zero, zero_smul, zero_add, zero_sub] at hp0 hm0
+        set D := dirAdjPauli N (u j) - (dot3 (u j) c : ℂ) • (1 : Matrix (Fin d) (Fin d) ℂ)
+        have hquad0 : ∀ v : Fin d → ℂ, star v ⬝ᵥ (D *ᵥ v) = 0 := fun v => by
+          have h1 := (Matrix.posSemidef_iff_dotProduct_mulVec.mp hp0).2 v
+          have h2 := (Matrix.posSemidef_iff_dotProduct_mulVec.mp hm0).2 v
+          simp only [Matrix.neg_mulVec, dotProduct_neg] at h2
+          exact le_antisymm (neg_nonneg.mp h2) h1
+        ext a b
+        let x : Fin d → ℂ := Pi.single a (1 : ℂ)
+        let y : Fin d → ℂ := Pi.single b (1 : ℂ)
+        have hDab : D a b = star x ⬝ᵥ (D *ᵥ y) := by simp [dotProduct, Matrix.mulVec, x, y, Pi.single_apply]
+        rw [hDab]
+        have hpol : (4 : ℂ) * (star x ⬝ᵥ (D *ᵥ y)) =
+            (star (x + y) ⬝ᵥ (D *ᵥ (x + y))) - (star (x - y) ⬝ᵥ (D *ᵥ (x - y))) -
+            Complex.I * (star (x + Complex.I • y) ⬝ᵥ (D *ᵥ (x + Complex.I • y))) +
+            Complex.I * (star (x - Complex.I • y) ⬝ᵥ (D *ᵥ (x - Complex.I • y))) := by
+          simp only [star_add, star_sub, star_smul, Complex.star_def, Complex.conj_I,
+            Matrix.mulVec_add, Matrix.mulVec_sub, Matrix.mulVec_smul,
+            add_dotProduct, sub_dotProduct, smul_dotProduct, dotProduct_add, dotProduct_sub,
+            dotProduct_smul, smul_eq_mul]
+          ring_nf; simp [Complex.I_sq]; ring
+        rw [hquad0 (x + y), hquad0 (x - y), hquad0 (x + Complex.I • y), hquad0 (x - Complex.I • y)] at hpol
+        simp only [sub_zero, mul_zero, add_zero] at hpol
+        exact (mul_eq_zero.mp hpol).resolve_left (by norm_num)
+      -- Frame completeness
+      let U : Matrix (Fin 3) (Fin 3) ℝ := Matrix.of fun i j => u i j
+      have hUTU : Uᵀ * U = 1 := mul_eq_one_comm.mp (by
+        ext i j; simp only [Matrix.mul_apply, Matrix.transpose_apply, U, Matrix.of_apply, Matrix.one_apply]
+        exact hu_ortho i j)
+      have hframe : ∀ (x : Fin 3 → ℂ) (k : Fin 3),
+          ∑ j : Fin 3, (u j k : ℂ) * (∑ l : Fin 3, (u j l : ℂ) * x l) = x k := by
+        intro x k
+        calc ∑ j : Fin 3, (u j k : ℂ) * (∑ l : Fin 3, (u j l : ℂ) * x l)
+            = ∑ l : Fin 3, (∑ j : Fin 3, (u j k : ℂ) * (u j l : ℂ)) * x l := by
+              simp_rw [Finset.mul_sum]; rw [Finset.sum_comm]
+              refine Finset.sum_congr rfl fun l _ => by rw [Finset.sum_mul]; refine Finset.sum_congr rfl fun j _ => by ring
+          _ = ∑ l : Fin 3, (((Uᵀ * U) k l : ℝ) : ℂ) * x l := by
+              refine Finset.sum_congr rfl fun l _ => by congr 1; simp [U, Matrix.mul_apply]
+          _ = x k := by simp [hUTU, Matrix.one_apply, apply_ite]
+      have hcoeff : ∀ (ρ : Matrix (Fin d) (Fin d) ℂ) (k : Fin 3),
+          ∑ j : Fin 3, (ρ * (dirAdjPauli N (u j) - (dot3 (u j) c : ℂ) • 1)).trace * (u j k : ℂ) =
+          (ρ * adjPauli N k).trace - (c k : ℂ) * ρ.trace := by
+        intro ρ k
+        have hterm : ∀ j : Fin 3,
+            (ρ * (dirAdjPauli N (u j) - (dot3 (u j) c : ℂ) • 1)).trace =
+            ∑ l : Fin 3, (u j l : ℂ) * ((ρ * adjPauli N l).trace - (c l : ℂ) * ρ.trace) := by
+          intro j
+          unfold dirAdjPauli dot3
+          simp only [Fin.sum_univ_three, Matrix.mul_sub, Matrix.mul_add, Matrix.mul_smul,
+            Matrix.mul_one, Matrix.trace_sub, Matrix.trace_add, Matrix.trace_smul, smul_eq_mul,
+            Complex.ofReal_add, Complex.ofReal_mul]
+          ring
+        simp_rw [hterm]
+        have hswap : ∑ j : Fin 3, (∑ l : Fin 3, (u j l : ℂ) * ((ρ * adjPauli N l).trace - (c l : ℂ) * ρ.trace)) * (u j k : ℂ) =
+            ∑ j : Fin 3, (u j k : ℂ) * (∑ l : Fin 3, (u j l : ℂ) * ((ρ * adjPauli N l).trace - (c l : ℂ) * ρ.trace)) :=
+          Finset.sum_congr rfl fun j _ => mul_comm _ _
+        rw [hswap]
+        exact hframe (fun l => (ρ * adjPauli N l).trace - (c l : ℂ) * ρ.trace) k
+      -- Axis 0: mass `p₀ = w₀`, effects `E_{0,±} = (1/2)(w₀ I ± (u₀·A - s I))`, preparations `± u₀`.
+      -- Axes 1, 2: mass `p_j = (1 - w₀) w_j / (w₁ + w₂)`,
+      --   effects `E_{j,±} = ((1-w₀)/(2(w₁+w₂))) (w_j I ± u_j·A)`,
+      --   shifted preparations `v_{j,±} = (s/(1-w₀)) u₀ ± ((w₁+w₂)/(1-w₀)) u_j`.
+      let eff0 (sgn : ℝ) : Matrix (Fin d) (Fin d) ℂ :=
+        (1 / 2 : ℂ) • ((w 0 : ℂ) • (1 : Matrix (Fin d) (Fin d) ℂ) +
+          (sgn : ℂ) • (dirAdjPauli N (u 0) - (dot3 (u 0) c : ℂ) • 1))
+      let effT (j : Fin 3) (sgn : ℝ) : Matrix (Fin d) (Fin d) ℂ :=
+        if w j = 0 then 0
+        else (((1 - w 0) / (2 * (w 1 + w 2)) : ℝ) : ℂ) •
+          ((w j : ℂ) • (1 : Matrix (Fin d) (Fin d) ℂ) +
+            (sgn : ℂ) • (dirAdjPauli N (u j) - (dot3 (u j) c : ℂ) • 1))
+      let v0 (sgn : ℝ) : Fin 3 → ℝ := fun k => sgn * u 0 k
+      let vT (j : Fin 3) (sgn : ℝ) : Fin 3 → ℝ :=
+        fun k => (s / (1 - w 0)) * u 0 k + sgn * ((w 1 + w 2) / (1 - w 0)) * u j k
+      have hv0_le : ∀ sgn, sgn = 1 ∨ sgn = -1 → normSq3 (v0 sgn) ≤ 1 := by
+        intro sgn hsgn
+        have h00 : normSq3 (u 0) = 1 := by simpa [normSq3] using hu_ortho 0 0
+        have h1 : normSq3 (v0 sgn) = sgn ^ 2 * normSq3 (u 0) := by
+          unfold normSq3 dot3 v0; simp only [Fin.sum_univ_three]; ring
+        rw [h1, h00, mul_one]; rcases hsgn with rfl | rfl <;> norm_num
+      have hvT_le : ∀ j : Fin 3, j ≠ 0 → ∀ sgn, sgn = 1 ∨ sgn = -1 → normSq3 (vT j sgn) ≤ 1 := by
+        intro j hj sgn hsgn
+        have h00 : normSq3 (u 0) = 1 := by simpa [normSq3] using hu_ortho 0 0
+        have hjj : normSq3 (u j) = 1 := by simpa [normSq3] using hu_ortho j j
+        have h0j : dot3 (u 0) (u j) = 0 := by simpa [hj.symm] using hu_ortho 0 j
+        have h1 : normSq3 (vT j sgn) =
+            (s / (1 - w 0)) ^ 2 * normSq3 (u 0) +
+            2 * (s / (1 - w 0)) * (sgn * ((w 1 + w 2) / (1 - w 0))) * dot3 (u 0) (u j) +
+            (sgn * ((w 1 + w 2) / (1 - w 0))) ^ 2 * normSq3 (u j) := by
+          unfold normSq3 dot3 vT; simp only [Fin.sum_univ_three]; ring
+        rw [h1, h00, hjj, h0j, mul_one, mul_one, mul_zero, add_zero]
+        have hsgn2 : sgn ^ 2 = 1 := by rcases hsgn with rfl | rfl <;> norm_num
+        have hrew : (s / (1 - w 0)) ^ 2 + (sgn * ((w 1 + w 2) / (1 - w 0))) ^ 2 =
+            (s ^ 2 + (w 1 + w 2) ^ 2) / (1 - w 0) ^ 2 := by
+          rw [mul_pow, hsgn2, one_mul, div_pow, div_pow, add_div]
+        rw [hrew, div_le_one (sq_pos_of_pos h1w0_pos)]
+        exact hsq_align
+      let σ0 (sgn : ℝ) (hsgn : sgn = 1 ∨ sgn = -1) : DensityMatrix 2 :=
+        ⟨qubitFromBloch (v0 sgn), (qubitFromBloch_posSemidef_iff _).mpr (hv0_le sgn hsgn), qubitFromBloch_trace _⟩
+      let σT (j : Fin 3) (hj : j ≠ 0) (sgn : ℝ) (hsgn : sgn = 1 ∨ sgn = -1) : DensityMatrix 2 :=
+        ⟨qubitFromBloch (vT j sgn), (qubitFromBloch_posSemidef_iff _).mpr (hvT_le j hj sgn hsgn), qubitFromBloch_trace _⟩
+      let E : Fin 6 → Matrix (Fin d) (Fin d) ℂ
+        | 0 => eff0 1
+        | 1 => eff0 (-1)
+        | 2 => effT 1 1
+        | 3 => effT 1 (-1)
+        | 4 => effT 2 1
+        | 5 => effT 2 (-1)
+      let σ : Fin 6 → DensityMatrix 2
+        | 0 => σ0 1 (Or.inl rfl)
+        | 1 => σ0 (-1) (Or.inr rfl)
+        | 2 => σT 1 (by decide) 1 (Or.inl rfl)
+        | 3 => σT 1 (by decide) (-1) (Or.inr rfl)
+        | 4 => σT 2 (by decide) 1 (Or.inl rfl)
+        | 5 => σT 2 (by decide) (-1) (Or.inr rfl)
+      refine ⟨6, le_rfl, E, σ, ?_, ?_, ?_⟩
+      · intro i
+        have h0_psd : (eff0 1).PosSemidef ∧ (eff0 (-1)).PosSemidef := by
+          have hc_nn : (0 : ℂ) ≤ ((1 / 2 : ℝ) : ℂ) := by exact_mod_cast (by norm_num : (0 : ℝ) ≤ 1 / 2)
+          have hp : eff0 1 = ((1 / 2 : ℝ) : ℂ) •
+              ((w 0 : ℂ) • (1 : Matrix (Fin d) (Fin d) ℂ) +
+                (dirAdjPauli N (u 0) - (dot3 (u 0) c : ℂ) • 1)) := by
+            ext a b; simp [eff0]; ring
+          have hm : eff0 (-1) = ((1 / 2 : ℝ) : ℂ) •
+              ((w 0 : ℂ) • (1 : Matrix (Fin d) (Fin d) ℂ) -
+                (dirAdjPauli N (u 0) - (dot3 (u 0) c : ℂ) • 1)) := by
+            ext a b; simp [eff0]; ring
+          rw [hp, hm]
+          exact ⟨(hplus 0).smul hc_nn, (hminus 0).smul hc_nn⟩
+        have hT_psd : ∀ j, (effT j 1).PosSemidef ∧ (effT j (-1)).PosSemidef := by
+          intro j; dsimp only [effT]
+          split_ifs with hwj
+          · exact ⟨Matrix.PosSemidef.zero, Matrix.PosSemidef.zero⟩
+          · have hc_nn : (0 : ℂ) ≤ (((1 - w 0) / (2 * (w 1 + w 2)) : ℝ) : ℂ) := by
+              exact_mod_cast (by positivity : (0 : ℝ) ≤ (1 - w 0) / (2 * (w 1 + w 2)))
+            refine ⟨?_, ?_⟩
+            · have hp : (((1 - w 0) / (2 * (w 1 + w 2)) : ℝ) : ℂ) •
+                  ((w j : ℂ) • (1 : Matrix (Fin d) (Fin d) ℂ) +
+                    ((1 : ℝ) : ℂ) • (dirAdjPauli N (u j) - (dot3 (u j) c : ℂ) • 1)) =
+                  (((1 - w 0) / (2 * (w 1 + w 2)) : ℝ) : ℂ) •
+                  ((w j : ℂ) • (1 : Matrix (Fin d) (Fin d) ℂ) +
+                    (dirAdjPauli N (u j) - (dot3 (u j) c : ℂ) • 1)) := by
+                congr 1; ext a b; simp
+              rw [hp]; exact (hplus j).smul hc_nn
+            · have hm : (((1 - w 0) / (2 * (w 1 + w 2)) : ℝ) : ℂ) •
+                  ((w j : ℂ) • (1 : Matrix (Fin d) (Fin d) ℂ) +
+                    ((-1 : ℝ) : ℂ) • (dirAdjPauli N (u j) - (dot3 (u j) c : ℂ) • 1)) =
+                  (((1 - w 0) / (2 * (w 1 + w 2)) : ℝ) : ℂ) •
+                  ((w j : ℂ) • (1 : Matrix (Fin d) (Fin d) ℂ) -
+                    (dirAdjPauli N (u j) - (dot3 (u j) c : ℂ) • 1)) := by
+                congr 1; ext a b; simp; ring
+              rw [hm]; exact (hminus j).smul hc_nn
+        fin_cases i
+        · exact h0_psd.1
+        · exact h0_psd.2
+        · exact (hT_psd 1).1
+        · exact (hT_psd 1).2
+        · exact (hT_psd 2).1
+        · exact (hT_psd 2).2
+      · have hp0 : eff0 1 + eff0 (-1) = (w 0 : ℂ) • (1 : Matrix (Fin d) (Fin d) ℂ) := by
+          ext a b; simp only [eff0, Matrix.add_apply, Matrix.smul_apply, smul_eq_mul]; push_cast; ring
+        have hpT : ∀ j : Fin 3, effT j 1 + effT j (-1) =
+            (((1 - w 0) * w j / (w 1 + w 2) : ℝ) : ℂ) • (1 : Matrix (Fin d) (Fin d) ℂ) := by
+          intro j; dsimp only [effT]
+          split_ifs with hwj
+          · simp [hwj]
+          · ext a b
+            have hne : ((w 1 + w 2 : ℝ) : ℂ) ≠ 0 := by exact_mod_cast hw12_pos.ne'
+            simp only [Matrix.add_apply, Matrix.smul_apply, smul_eq_mul]; push_cast; field_simp; ring
+        rw [Fin.sum_univ_six]; simp only [E]
+        have hsum6 : eff0 1 + eff0 (-1) + effT 1 1 + effT 1 (-1) + effT 2 1 + effT 2 (-1) =
+            (eff0 1 + eff0 (-1)) + (effT 1 1 + effT 1 (-1)) + (effT 2 1 + effT 2 (-1)) := by abel
+        rw [hsum6, hp0, hpT 1, hpT 2]
+        ext a b
+        have hne : ((w 1 : ℂ) + (w 2 : ℂ)) ≠ 0 := by exact_mod_cast hw12_pos.ne'
+        simp only [Matrix.add_apply, Matrix.smul_apply, smul_eq_mul]
+        push_cast; field_simp; ring
+      · intro ρ
+        have h0_out : (ρ * eff0 1).trace • (σ0 1 (Or.inl rfl)).mat +
+            (ρ * eff0 (-1)).trace • (σ0 (-1) (Or.inr rfl)).mat =
+            ((w 0 : ℂ) * ρ.trace) • ((1 / 2 : ℂ) • (1 : Matrix (Fin 2) (Fin 2) ℂ)) +
+            (1 / 2 : ℂ) • (∑ k : Fin 3,
+              ((ρ * (dirAdjPauli N (u 0) - (dot3 (u 0) c : ℂ) • 1)).trace * (u 0 k : ℂ)) • pauli k) := by
+          set Δ := (ρ * (dirAdjPauli N (u 0) - (dot3 (u 0) c : ℂ) • 1)).trace
+          have htr_p : (ρ * eff0 1).trace = (1 / 2 : ℂ) * ((w 0 : ℂ) * ρ.trace + Δ) := by
+            simp only [eff0, Matrix.mul_smul, Matrix.mul_add, Matrix.mul_one, Matrix.trace_smul,
+              Matrix.trace_add, smul_eq_mul, Δ]; push_cast; ring
+          have htr_m : (ρ * eff0 (-1)).trace = (1 / 2 : ℂ) * ((w 0 : ℂ) * ρ.trace - Δ) := by
+            simp only [eff0, Matrix.mul_smul, Matrix.mul_add, Matrix.mul_one, Matrix.trace_smul,
+              Matrix.trace_add, smul_eq_mul, Δ]; push_cast; ring
+          rw [htr_p, htr_m]
+          ext a b
+          simp only [σ0, v0, qubitFromBloch, Matrix.add_apply, Matrix.smul_apply, Matrix.sum_apply,
+            smul_eq_mul, Fin.sum_univ_three]
+          push_cast; ring
+        have hT_out : ∀ (j : Fin 3) (hj : j ≠ 0),
+            (ρ * effT j 1).trace • (σT j hj 1 (Or.inl rfl)).mat +
+            (ρ * effT j (-1)).trace • (σT j hj (-1) (Or.inr rfl)).mat =
+            ((((1 - w 0) * w j / (w 1 + w 2) : ℝ) : ℂ) * ρ.trace) •
+              ((1 / 2 : ℂ) • ((1 : Matrix (Fin 2) (Fin 2) ℂ) +
+                ∑ k : Fin 3, ((s / (1 - w 0) * u 0 k : ℝ) : ℂ) • pauli k)) +
+            (1 / 2 : ℂ) • (∑ k : Fin 3,
+              ((ρ * (dirAdjPauli N (u j) - (dot3 (u j) c : ℂ) • 1)).trace * (u j k : ℂ)) • pauli k) := by
+          intro j hj
+          dsimp only [effT, σT, vT]
+          split_ifs with hwj
+          · rw [hwj, hwj0_eq j hwj]; simp
+          · have hne12 : ((w 1 : ℂ) + (w 2 : ℂ)) ≠ 0 := by exact_mod_cast hw12_pos.ne'
+            have hne1w : (1 - (w 0 : ℂ)) ≠ 0 := by exact_mod_cast h1w0_pos.ne'
+            set Δ := (ρ * (dirAdjPauli N (u j) - (dot3 (u j) c : ℂ) • 1)).trace
+            have htr_p : (ρ * ((((1 - w 0) / (2 * (w 1 + w 2)) : ℝ) : ℂ) •
+                ((w j : ℂ) • (1 : Matrix (Fin d) (Fin d) ℂ) +
+                  ((1 : ℝ) : ℂ) • (dirAdjPauli N (u j) - (dot3 (u j) c : ℂ) • 1)))).trace =
+                ((1 - (w 0 : ℂ)) / (2 * ((w 1 : ℂ) + (w 2 : ℂ)))) * ((w j : ℂ) * ρ.trace + Δ) := by
+              simp only [Matrix.mul_smul, Matrix.mul_add, Matrix.mul_one, Matrix.trace_smul,
+                Matrix.trace_add, smul_eq_mul, Δ]; push_cast; ring
+            have htr_m : (ρ * ((((1 - w 0) / (2 * (w 1 + w 2)) : ℝ) : ℂ) •
+                ((w j : ℂ) • (1 : Matrix (Fin d) (Fin d) ℂ) +
+                  ((-1 : ℝ) : ℂ) • (dirAdjPauli N (u j) - (dot3 (u j) c : ℂ) • 1)))).trace =
+                ((1 - (w 0 : ℂ)) / (2 * ((w 1 : ℂ) + (w 2 : ℂ)))) * ((w j : ℂ) * ρ.trace - Δ) := by
+              simp only [Matrix.mul_smul, Matrix.mul_add, Matrix.mul_one, Matrix.trace_smul,
+                Matrix.trace_add, smul_eq_mul, Δ]; push_cast; ring
+            rw [htr_p, htr_m]
+            ext a b
+            simp only [qubitFromBloch, Matrix.add_apply, Matrix.smul_apply, Matrix.sum_apply,
+              smul_eq_mul, Fin.sum_univ_three]
+            push_cast; field_simp; ring
+        conv_lhs => rw [QubitOutputEntanglementBreaking.pauli_expansion (N.applyMat ρ)]
+        simp_rw [QubitOutputEntanglementBreaking.trace_applyMat,
+          QubitOutputEntanglementBreaking.trace_applyMat_mul_pauli]
+        rw [Fin.sum_univ_six]; simp only [E, σ]
+        have hgrp :
+            (ρ * eff0 1).trace • (σ0 1 (Or.inl rfl)).mat +
+            (ρ * eff0 (-1)).trace • (σ0 (-1) (Or.inr rfl)).mat +
+            (ρ * effT 1 1).trace • (σT 1 (by decide) 1 (Or.inl rfl)).mat +
+            (ρ * effT 1 (-1)).trace • (σT 1 (by decide) (-1) (Or.inr rfl)).mat +
+            (ρ * effT 2 1).trace • (σT 2 (by decide) 1 (Or.inl rfl)).mat +
+            (ρ * effT 2 (-1)).trace • (σT 2 (by decide) (-1) (Or.inr rfl)).mat =
+            ((ρ * eff0 1).trace • (σ0 1 (Or.inl rfl)).mat +
+             (ρ * eff0 (-1)).trace • (σ0 (-1) (Or.inr rfl)).mat) +
+            ((ρ * effT 1 1).trace • (σT 1 (by decide) 1 (Or.inl rfl)).mat +
+             (ρ * effT 1 (-1)).trace • (σT 1 (by decide) (-1) (Or.inr rfl)).mat) +
+            ((ρ * effT 2 1).trace • (σT 2 (by decide) 1 (Or.inl rfl)).mat +
+             (ρ * effT 2 (-1)).trace • (σT 2 (by decide) (-1) (Or.inr rfl)).mat) := by abel
+        rw [hgrp, h0_out, hT_out 1 (by decide), hT_out 2 (by decide)]
+        have hsum_frac : ((((1 - w 0) * w 1 / (w 1 + w 2) : ℝ) : ℂ) * ρ.trace) +
+            ((((1 - w 0) * w 2 / (w 1 + w 2) : ℝ) : ℂ) * ρ.trace) =
+            ((1 - (w 0 : ℂ)) * ρ.trace) := by
+          have h12 : ((w 1 : ℂ) + (w 2 : ℂ)) ≠ 0 := by exact_mod_cast hw12_pos.ne'
+          push_cast; field_simp
+        have h1w : (1 - (w 0 : ℂ)) ≠ 0 := by exact_mod_cast h1w0_pos.ne'
+        have hs_cancel : (1 - (w 0 : ℂ)) * ((s : ℂ) / (1 - (w 0 : ℂ))) = (s : ℂ) := by
+          field_simp
+        set Mshift : Matrix (Fin 2) (Fin 2) ℂ :=
+          (1 / 2 : ℂ) • ((1 : Matrix (Fin 2) (Fin 2) ℂ) +
+            ∑ k : Fin 3, ((s / (1 - w 0) * u 0 k : ℝ) : ℂ) • pauli k)
+        have hshift_eq : ((1 - (w 0 : ℂ)) * ρ.trace) • Mshift =
+            ((1 - (w 0 : ℂ)) * ρ.trace) • ((1 / 2 : ℂ) • (1 : Matrix (Fin 2) (Fin 2) ℂ)) +
+            (1 / 2 : ℂ) • (∑ k : Fin 3, ((s : ℂ) * (u 0 k : ℂ) * ρ.trace) • pauli k) := by
+          ext a b
+          simp only [Mshift, Fin.sum_univ_three, Matrix.add_apply, Matrix.smul_apply, smul_eq_mul]
+          push_cast
+          linear_combination
+            (1 / 2 : ℂ) * ρ.trace * (u 0 0 : ℂ) * pauli 0 a b * hs_cancel +
+            (1 / 2 : ℂ) * ρ.trace * (u 0 1 : ℂ) * pauli 1 a b * hs_cancel +
+            (1 / 2 : ℂ) * ρ.trace * (u 0 2 : ℂ) * pauli 2 a b * hs_cancel
+        have hcomb_T :
+            ((((1 - w 0) * w 1 / (w 1 + w 2) : ℝ) : ℂ) * ρ.trace) • Mshift +
+            ((((1 - w 0) * w 2 / (w 1 + w 2) : ℝ) : ℂ) * ρ.trace) • Mshift =
+            ((1 - (w 0 : ℂ)) * ρ.trace) • Mshift := by
+          rw [← add_smul, hsum_frac]
+        -- Group the three output terms and apply `hcomb_T`, `hshift_eq`, and `hcoeff`!
+        have hhc0 := hcoeff ρ 0
+        have hhc1 := hcoeff ρ 1
+        have hhc2 := hcoeff ρ 2
+        simp only [Fin.sum_univ_three, c] at hhc0 hhc1 hhc2
+        ext a b
+        have hm1 := congr_fun (congr_fun hcomb_T a) b
+        have hm2 := congr_fun (congr_fun hshift_eq a) b
+        simp only [Fin.sum_univ_three, Matrix.add_apply, Matrix.smul_apply, smul_eq_mul] at hm1 hm2 ⊢
+        push_cast at hhc0 hhc1 hhc2 hm1 hm2 ⊢
+        linear_combination
+          -(1 / 2 : ℂ) * pauli 0 a b * hhc0 -
+          (1 / 2 : ℂ) * pauli 1 a b * hhc1 -
+          (1 / 2 : ℂ) * pauli 2 a b * hhc2 - hm1 - hm2
+
+/-- Existence of an orthonormal frame `{u₀, u₁, u₂}` in `ℝ³` with `c = ‖c‖ • u₀`. -/
+theorem exists_orthonormal_frame_aligned (c : Fin 3 → ℝ) :
+    ∃ u : Fin 3 → Fin 3 → ℝ,
+      (∀ i j : Fin 3, dot3 (u i) (u j) = if i = j then 1 else 0) ∧
+      (∀ k : Fin 3, c k = norm3 c * u 0 k) := by
+  by_cases hc0 : normSq3 c = 0
+  · have hc_zero : c = 0 := by
+      ext k
+      have hle := Finset.single_le_sum (f := fun j => c j * c j) (fun j _ => mul_self_nonneg (c j)) (Finset.mem_univ k)
+      exact mul_self_eq_zero.mp (le_antisymm (le_trans hle (le_of_eq hc0)) (mul_self_nonneg _))
+    refine ⟨fun i j => if i = j then 1 else 0, fun i j => by fin_cases i <;> fin_cases j <;> simp [dot3, Fin.sum_univ_three], ?_⟩
+    intro k; simp [hc_zero, norm3, normSq3, dot3]
+  · have hpos : 0 < normSq3 c := lt_of_le_of_ne (normSq3_nonneg c) (Ne.symm hc0)
+    set s := norm3 c
+    have hs_pos : 0 < s := Real.sqrt_pos.mpr hpos
+    let u0 : Fin 3 → ℝ := fun k => c k / s
+    have hu0 : normSq3 u0 = 1 := by
+      have hsq : s ^ 2 = c 0 * c 0 + c 1 * c 1 + c 2 * c 2 := by
+        have := norm3_sq c; simpa [normSq3, dot3, Fin.sum_univ_three] using this
+      have hne : s ≠ 0 := hs_pos.ne'
+      unfold normSq3 dot3 u0
+      simp only [Fin.sum_univ_three]
+      field_simp; linarith
+    have hc_eq : ∀ k, c k = s * u0 k := fun k => by dsimp only [u0]; field_simp [hs_pos.ne']
+    -- Pick a vector perpendicular to `u0`: if `u0 0^2 + u0 1^2 > 0`, use `(-u0 1, u0 0, 0) / √(...)`,
+    -- else `u0 = (0, 0, ±1)` and use `(1, 0, 0)`. Then `u2 = u0 × u1`!
+    by_cases hxy : u0 0 ^ 2 + u0 1 ^ 2 = 0
+    · have h0 : u0 0 = 0 := by nlinarith [sq_nonneg (u0 0), sq_nonneg (u0 1)]
+      have h1 : u0 1 = 0 := by nlinarith [sq_nonneg (u0 0), sq_nonneg (u0 1)]
+      have h2 : u0 2 ^ 2 = 1 := by
+        unfold normSq3 dot3 at hu0; simp only [Fin.sum_univ_three, h0, h1] at hu0; nlinarith
+      let u : Fin 3 → Fin 3 → ℝ := ![u0, ![1, 0, 0], ![0, u0 2, 0]]
+      refine ⟨u, ?_, hc_eq⟩
+      intro i j
+      fin_cases i <;> fin_cases j <;> simp [u, dot3, Fin.sum_univ_three, h0, h1] <;> nlinarith
+    · have hxy_pos : 0 < u0 0 ^ 2 + u0 1 ^ 2 :=
+        lt_of_le_of_ne (by positivity) (Ne.symm hxy)
+      set t := Real.sqrt (u0 0 ^ 2 + u0 1 ^ 2)
+      have ht_pos : 0 < t := Real.sqrt_pos.mpr hxy_pos
+      have ht_sq : t ^ 2 = u0 0 ^ 2 + u0 1 ^ 2 := Real.sq_sqrt hxy_pos.le
+      let u1 : Fin 3 → ℝ := ![-u0 1 / t, u0 0 / t, 0]
+      let u2 : Fin 3 → ℝ := ![-(u0 0 * u0 2) / t, -(u0 1 * u0 2) / t, t]
+      let u : Fin 3 → Fin 3 → ℝ := ![u0, u1, u2]
+      refine ⟨u, ?_, hc_eq⟩
+      have hu0_sq : u0 0 ^ 2 + u0 1 ^ 2 + u0 2 ^ 2 = 1 := by
+        unfold normSq3 dot3 at hu0; simp only [Fin.sum_univ_three] at hu0; nlinarith
+      intro i j
+      have htne : t ≠ 0 := ht_pos.ne'
+      fin_cases i <;> fin_cases j <;>
+        (simp [u, u1, u2, dot3, Fin.sum_univ_three]; field_simp;
+         (try rw [show t ^ 4 = (t ^ 2) ^ 2 by ring]);
+         (try rw [ht_sq]);
+         nlinarith [hu0_sq])
+
+/-- **Theorem 1(3a) (Sharp off-center Euclidean ball criterion, eq. (6)):**
+    If every output Bloch vector lies in `B(c, r)` (encoded as `-r I ≤ u·A - (u·c) I ≤ r I`
+    for all unit `u ∈ S²`) with either `s = ‖c‖ < 1` and `r + √(s² + 4r²) ≤ 1`,
+    or `s = 1` and `r = 0`, then `N` is measure-and-prepare with at most six outcomes
+    (`IsMeasureAndPrepareLe 6 N`). This strictly subsumes `s + 3r ≤ 1` and `R ≤ 1/3`. -/
+theorem thm_eb_box_ball_sharp {d : ℕ} (N : QuantumChannel d 2)
+    (c : Fin 3 → ℝ) (r : ℝ) (hr : 0 ≤ r)
+    (hball : (norm3 c < 1 ∧ r + Real.sqrt (normSq3 c + 4 * r ^ 2) ≤ 1) ∨ (norm3 c = 1 ∧ r = 0))
+    (hplus : ∀ u : Fin 3 → ℝ, normSq3 u = 1 →
+      ((r : ℂ) • (1 : Matrix (Fin d) (Fin d) ℂ) + (dirAdjPauli N u - (dot3 u c : ℂ) • 1)).PosSemidef)
+    (hminus : ∀ u : Fin 3 → ℝ, normSq3 u = 1 →
+      ((r : ℂ) • (1 : Matrix (Fin d) (Fin d) ℂ) - (dirAdjPauli N u - (dot3 u c : ℂ) • 1)).PosSemidef) :
+    IsMeasureAndPrepareLe 6 N := by
+  rcases hball with ⟨hs1, hsharp⟩ | ⟨hc1, hr0⟩
+  · obtain ⟨u, hu_ortho, hc_eq⟩ := exists_orthonormal_frame_aligned c
+    have hc_fun : c = fun k => norm3 c * u 0 k := funext hc_eq
+    have halign : r + Real.sqrt (norm3 c ^ 2 + (r + r) ^ 2) ≤ 1 := by
+      rw [norm3_sq]; convert hsharp using 3; ring
+    refine thm_eb_box_aligned N (norm3 c) (norm3_nonneg c) hs1 u hu_ortho (fun _ => r) (fun _ => hr)
+      (fun j => by rw [← hc_fun]; exact hplus (u j) (by simpa [normSq3] using hu_ortho j j))
+      (fun j => by rw [← hc_fun]; exact hminus (u j) (by simpa [normSq3] using hu_ortho j j))
+      halign
+  · -- Constant pure-output channel: `s = 1, r = 0`, 1 outcome ≤ 6!
+    have hc_sq : normSq3 c = 1 := by rw [← norm3_sq, hc1, one_pow]
+    let e : Fin 3 → Fin 3 → ℝ := fun i j => if i = j then 1 else 0
+    have he1 : ∀ j, normSq3 (e j) = 1 := fun j => by fin_cases j <;> simp [normSq3, dot3, e, Fin.sum_univ_three]
+    have hdir : ∀ j, dirAdjPauli N (e j) = adjPauli N j := fun j => by fin_cases j <;> simp [dirAdjPauli, e, Fin.sum_univ_three]
+    have hdot : ∀ j, dot3 (e j) c = c j := fun j => by fin_cases j <;> simp [dot3, e, Fin.sum_univ_three]
+    let σc : DensityMatrix 2 :=
+      ⟨qubitFromBloch c, (qubitFromBloch_posSemidef_iff c).mpr hc_sq.le, qubitFromBloch_trace c⟩
+    refine ⟨1, by norm_num, fun _ => 1, fun _ => σc, fun _ => Matrix.PosSemidef.one, by simp, fun ρ => ?_⟩
+    simp only [Finset.univ_unique, Fin.default_eq_zero, Finset.sum_singleton, Matrix.mul_one, σc]
+    conv_lhs => rw [QubitOutputEntanglementBreaking.pauli_expansion (N.applyMat ρ)]
+    simp_rw [QubitOutputEntanglementBreaking.trace_applyMat,
+      QubitOutputEntanglementBreaking.trace_applyMat_mul_pauli]
+    have hAj : ∀ j : Fin 3, adjPauli N j = (c j : ℂ) • (1 : Matrix (Fin d) (Fin d) ℂ) := by
+      intro j
+      have hp0 := hplus (e j) (he1 j); have hm0 := hminus (e j) (he1 j)
+      rw [hdir j, hdot j, hr0] at hp0 hm0
       simp only [Complex.ofReal_zero, zero_smul, zero_add, zero_sub] at hp0 hm0
-      -- Both `D` and `-D` are PSD, so `D = 0`
-      set D := dirAdjPauli N (u j) - (dot3 (u j) c : ℂ) • (1 : Matrix (Fin d) (Fin d) ℂ)
-      have hquad0 : ∀ v : Fin d → ℂ, star v ⬝ᵥ (D *ᵥ v) = 0 := by
-        intro v
+      set D := adjPauli N j - (c j : ℂ) • (1 : Matrix (Fin d) (Fin d) ℂ)
+      have hquad0 : ∀ v : Fin d → ℂ, star v ⬝ᵥ (D *ᵥ v) = 0 := fun v => by
         have h1 := (Matrix.posSemidef_iff_dotProduct_mulVec.mp hp0).2 v
         have h2 := (Matrix.posSemidef_iff_dotProduct_mulVec.mp hm0).2 v
         simp only [Matrix.neg_mulVec, dotProduct_neg] at h2
         exact le_antisymm (neg_nonneg.mp h2) h1
-      -- Polarize `⟨v | D | v⟩ = 0` for all `v` to get `D = 0`
-      ext a b
-      have hH := hp0.isHermitian
-      have hDab : D a b = star (Pi.single a (1 : ℂ)) ⬝ᵥ (D *ᵥ Pi.single b (1 : ℂ)) := by
-        simp [dotProduct, Matrix.mulVec, Pi.single_apply]
-      rw [hDab]
-      -- Standard complex polarization: 4 ⟨x|D|y⟩ = ⟨x+y|D|x+y⟩ - ⟨x-y|D|x-y⟩ - i⟨x+iy|D|x+iy⟩ + i⟨x-iy|D|x-iy⟩
-      let x : Fin d → ℂ := Pi.single a (1 : ℂ)
-      let y : Fin d → ℂ := Pi.single b (1 : ℂ)
-      have hpol : (4 : ℂ) * (star x ⬝ᵥ (D *ᵥ y)) =
-          (star (x + y) ⬝ᵥ (D *ᵥ (x + y))) - (star (x - y) ⬝ᵥ (D *ᵥ (x - y))) -
-          Complex.I * (star (x + Complex.I • y) ⬝ᵥ (D *ᵥ (x + Complex.I • y))) +
-          Complex.I * (star (x - Complex.I • y) ⬝ᵥ (D *ᵥ (x - Complex.I • y))) := by
-        simp only [star_add, star_sub, star_smul, Complex.star_def, Complex.conj_I,
-          Matrix.mulVec_add, Matrix.mulVec_sub, Matrix.mulVec_smul,
-          add_dotProduct, sub_dotProduct, smul_dotProduct, dotProduct_add, dotProduct_sub,
-          dotProduct_smul, smul_eq_mul]
-        ring_nf; simp [Complex.I_sq]; ring
-      rw [hquad0 (x + y), hquad0 (x - y), hquad0 (x + Complex.I • y), hquad0 (x - Complex.I • y)] at hpol
-      simp only [sub_zero, mul_zero, add_zero] at hpol
-      exact (mul_eq_zero.mp hpol).resolve_left (by norm_num)
-    -- Compute pair contribution `(ρ * effAxis j 1).trace • σ_+ + (ρ * effAxis j (-1)).trace • σ_-`
-    have hpair_out : ∀ j : Fin 3,
-        (ρ * effAxis j 1).trace • (σAxis j 1 (Or.inl rfl)).mat +
-        (ρ * effAxis j (-1)).trace • (σAxis j (-1) (Or.inr rfl)).mat =
-        ((p j : ℂ) * ρ.trace) • qubitFromBloch c +
-        (1 / 2 : ℂ) • (∑ k : Fin 3,
-          ((ρ * (dirAdjPauli N (u j) - (dot3 (u j) c : ℂ) • 1)).trace * (u j k : ℂ)) • pauli k) := by
-      intro j
-      dsimp only [effAxis, σAxis, p, vAxis]
-      split_ifs with hw0
-      · rw [hw0, hw0_eq j hw0]
-        simp
-      · have htne : (t j : ℂ) ≠ 0 := by exact_mod_cast (ht_pos j).ne'
-        set Δ := (ρ * (dirAdjPauli N (u j) - (dot3 (u j) c : ℂ) • 1)).trace
-        have htr_p : (ρ * (((1 / (2 * t j) : ℝ) : ℂ) •
-            ((w j : ℂ) • (1 : Matrix (Fin d) (Fin d) ℂ) +
-              ((1 : ℝ) : ℂ) • (dirAdjPauli N (u j) - (dot3 (u j) c : ℂ) • 1)))).trace =
-            (1 / (2 * (t j : ℂ))) * ((w j : ℂ) * ρ.trace + Δ) := by
-          simp only [Matrix.mul_smul, Matrix.mul_add, Matrix.mul_one, Matrix.trace_smul,
-            Matrix.trace_add, smul_eq_mul, Δ]
-          push_cast; ring
-        have htr_m : (ρ * (((1 / (2 * t j) : ℝ) : ℂ) •
-            ((w j : ℂ) • (1 : Matrix (Fin d) (Fin d) ℂ) +
-              ((-1 : ℝ) : ℂ) • (dirAdjPauli N (u j) - (dot3 (u j) c : ℂ) • 1)))).trace =
-            (1 / (2 * (t j : ℂ))) * ((w j : ℂ) * ρ.trace - Δ) := by
-          simp only [Matrix.mul_smul, Matrix.mul_add, Matrix.mul_one, Matrix.trace_smul,
-            Matrix.trace_add, smul_eq_mul, Δ]
-          push_cast; ring
-        rw [htr_p, htr_m]
+      have hD0 : D = 0 := by
         ext a b
-        simp only [qubitFromBloch, Matrix.add_apply, Matrix.smul_apply, Matrix.sum_apply,
-          smul_eq_mul, Fin.sum_univ_three]
-        push_cast; field_simp; ring
-    -- Combine all 7 outcomes and match Pauli expansion of `N.applyMat ρ`
-    conv_lhs => rw [QubitOutputEntanglementBreaking.pauli_expansion (N.applyMat ρ)]
-    simp_rw [QubitOutputEntanglementBreaking.trace_applyMat,
-      QubitOutputEntanglementBreaking.trace_applyMat_mul_pauli]
-    rw [Fin.sum_univ_seven]
-    simp only [E, σ]
-    have hgrp :
-        (ρ * effAxis 0 1).trace • (σAxis 0 1 (Or.inl rfl)).mat +
-        (ρ * effAxis 0 (-1)).trace • (σAxis 0 (-1) (Or.inr rfl)).mat +
-        (ρ * effAxis 1 1).trace • (σAxis 1 1 (Or.inl rfl)).mat +
-        (ρ * effAxis 1 (-1)).trace • (σAxis 1 (-1) (Or.inr rfl)).mat +
-        (ρ * effAxis 2 1).trace • (σAxis 2 1 (Or.inl rfl)).mat +
-        (ρ * effAxis 2 (-1)).trace • (σAxis 2 (-1) (Or.inr rfl)).mat +
-        (ρ * eff0).trace • σ0.mat =
-        ((ρ * effAxis 0 1).trace • (σAxis 0 1 (Or.inl rfl)).mat +
-         (ρ * effAxis 0 (-1)).trace • (σAxis 0 (-1) (Or.inr rfl)).mat) +
-        ((ρ * effAxis 1 1).trace • (σAxis 1 1 (Or.inl rfl)).mat +
-         (ρ * effAxis 1 (-1)).trace • (σAxis 1 (-1) (Or.inr rfl)).mat) +
-        ((ρ * effAxis 2 1).trace • (σAxis 2 1 (Or.inl rfl)).mat +
-         (ρ * effAxis 2 (-1)).trace • (σAxis 2 (-1) (Or.inr rfl)).mat) +
-        (ρ * eff0).trace • σ0.mat := by abel
-    rw [hgrp, hpair_out 0, hpair_out 1, hpair_out 2]
-    have heff0_tr : (ρ * eff0).trace = ((1 - s : ℝ) : ℂ) * ρ.trace := by
-      simp [eff0, Matrix.mul_smul, Matrix.mul_one, Matrix.trace_smul]
-    rw [heff0_tr]
-    have hcoeff : ∀ k : Fin 3,
-        ∑ j : Fin 3, (ρ * (dirAdjPauli N (u j) - (dot3 (u j) c : ℂ) • 1)).trace * (u j k : ℂ) =
-        (ρ * adjPauli N k).trace - (c k : ℂ) * ρ.trace := by
-      intro k
-      have hterm : ∀ j : Fin 3,
-          (ρ * (dirAdjPauli N (u j) - (dot3 (u j) c : ℂ) • 1)).trace =
-          ∑ l : Fin 3, (u j l : ℂ) * ((ρ * adjPauli N l).trace - (c l : ℂ) * ρ.trace) := by
-        intro j
-        unfold dirAdjPauli dot3
-        simp only [Fin.sum_univ_three, Matrix.mul_sub, Matrix.mul_add, Matrix.mul_smul,
-          Matrix.mul_one, Matrix.trace_sub, Matrix.trace_add, Matrix.trace_smul, smul_eq_mul,
-          Complex.ofReal_add, Complex.ofReal_mul]
-        ring
-      simp_rw [hterm]
-      have hswap : ∑ j : Fin 3, (∑ l : Fin 3, (u j l : ℂ) * ((ρ * adjPauli N l).trace - (c l : ℂ) * ρ.trace)) * (u j k : ℂ) =
-          ∑ j : Fin 3, (u j k : ℂ) * (∑ l : Fin 3, (u j l : ℂ) * ((ρ * adjPauli N l).trace - (c l : ℂ) * ρ.trace)) := by
-        refine Finset.sum_congr rfl fun j _ => mul_comm _ _
-      rw [hswap]
-      exact hframe (fun l => (ρ * adjPauli N l).trace - (c l : ℂ) * ρ.trace) k
+        let x : Fin d → ℂ := Pi.single a (1 : ℂ)
+        let y : Fin d → ℂ := Pi.single b (1 : ℂ)
+        have hDab : D a b = star x ⬝ᵥ (D *ᵥ y) := by simp [dotProduct, Matrix.mulVec, x, y, Pi.single_apply]
+        rw [hDab]
+        have hpol : (4 : ℂ) * (star x ⬝ᵥ (D *ᵥ y)) =
+            (star (x + y) ⬝ᵥ (D *ᵥ (x + y))) - (star (x - y) ⬝ᵥ (D *ᵥ (x - y))) -
+            Complex.I * (star (x + Complex.I • y) ⬝ᵥ (D *ᵥ (x + Complex.I • y))) +
+            Complex.I * (star (x - Complex.I • y) ⬝ᵥ (D *ᵥ (x - Complex.I • y))) := by
+          simp only [star_add, star_sub, star_smul, Complex.star_def, Complex.conj_I,
+            Matrix.mulVec_add, Matrix.mulVec_sub, Matrix.mulVec_smul,
+            add_dotProduct, sub_dotProduct, smul_dotProduct, dotProduct_add, dotProduct_sub,
+            dotProduct_smul, smul_eq_mul]
+          ring_nf; simp [Complex.I_sq]; ring
+        rw [hquad0 (x + y), hquad0 (x - y), hquad0 (x + Complex.I • y), hquad0 (x - Complex.I • y)] at hpol
+        simp only [sub_zero, mul_zero, add_zero] at hpol
+        exact (mul_eq_zero.mp hpol).resolve_left (by norm_num)
+      exact sub_eq_zero.mp hD0
+    simp_rw [hAj, Matrix.mul_smul, Matrix.mul_one, Matrix.trace_smul, smul_eq_mul]
     ext a b
-    have hc0 := hcoeff 0
-    have hc1 := hcoeff 1
-    have hc2 := hcoeff 2
-    simp only [Fin.sum_univ_three] at hc0 hc1 hc2
-    simp only [σ0, qubitFromBloch, s, Fin.sum_univ_three, Matrix.add_apply, Matrix.smul_apply,
-      Matrix.sum_apply, smul_eq_mul]
-    push_cast
-    linear_combination
-      -(1 / 2 : ℂ) * pauli 0 a b * hc0 -
-      (1 / 2 : ℂ) * pauli 1 a b * hc1 -
-      (1 / 2 : ℂ) * pauli 2 a b * hc2
+    fin_cases a <;> fin_cases b <;>
+      simp [qubitFromBloch, Fin.sum_univ_three] <;> ring
 
-/-- **Theorem 1(3a) (Euclidean ball `‖c‖ + 3r ≤ 1` → EB, including `‖c‖ = 1`):**
-    If every adjoint Pauli observable satisfies `-r I ≤ A_j - c_j I ≤ r I` with `‖c‖ + 3r ≤ 1`
-    and `0 ≤ r`, then `N` is entanglement breaking (`IsMeasureAndPrepare N`). -/
+/-- **Theorem 1(3a, axis-aligned ball corollary):**
+    `‖c‖ + 3r ≤ 1` with `-r I ≤ A_j - c_j I ≤ r I` (`j = 1, 2, 3`) implies `IsMeasureAndPrepareLe 6 N`. -/
 theorem thm_eb_box_ball {d : ℕ} (N : QuantumChannel d 2)
     (c : Fin 3 → ℝ) (r : ℝ) (hr : 0 ≤ r) (hball : norm3 c + 3 * r ≤ 1)
     (hplus : ∀ j : Fin 3,
       ((r : ℂ) • (1 : Matrix (Fin d) (Fin d) ℂ) + (adjPauli N j - (c j : ℂ) • 1)).PosSemidef)
     (hminus : ∀ j : Fin 3,
       ((r : ℂ) • (1 : Matrix (Fin d) (Fin d) ℂ) - (adjPauli N j - (c j : ℂ) • 1)).PosSemidef) :
-    IsMeasureAndPrepare N := by
+    IsMeasureAndPrepareLe 6 N := by
   by_cases hc1 : norm3 c = 1
-  · -- Constant pure-output channel: `r = 0`, `A_j = c_j I`, 1-outcome measure-and-prepare!
-    have hr0 : r = 0 := by linarith
+  · have hr0 : r = 0 := by linarith
     have hc_sq : normSq3 c = 1 := by rw [← norm3_sq, hc1, one_pow]
     let σc : DensityMatrix 2 :=
       ⟨qubitFromBloch c, (qubitFromBloch_posSemidef_iff c).mpr hc_sq.le, qubitFromBloch_trace c⟩
-    refine ⟨1, fun _ => 1, fun _ => σc, fun _ => Matrix.PosSemidef.one, by simp, fun ρ => ?_⟩
+    refine ⟨1, by norm_num, fun _ => 1, fun _ => σc, fun _ => Matrix.PosSemidef.one, by simp, fun ρ => ?_⟩
     simp only [Finset.univ_unique, Fin.default_eq_zero, Finset.sum_singleton, Matrix.mul_one, σc]
     conv_lhs => rw [QubitOutputEntanglementBreaking.pauli_expansion (N.applyMat ρ)]
     simp_rw [QubitOutputEntanglementBreaking.trace_applyMat,
       QubitOutputEntanglementBreaking.trace_applyMat_mul_pauli]
-    -- Show `adjPauli N j = (c j) • 1` from `hplus`, `hminus` with `r = 0`
     have hAj : ∀ j : Fin 3, adjPauli N j = (c j : ℂ) • (1 : Matrix (Fin d) (Fin d) ℂ) := by
       intro j
       have hp0 := hplus j; have hm0 := hminus j
@@ -720,8 +1224,7 @@ theorem thm_eb_box_ball {d : ℕ} (N : QuantumChannel d 2)
     ext a b
     fin_cases a <;> fin_cases b <;>
       simp [qubitFromBloch, Fin.sum_univ_three] <;> ring
-  · -- Standard case `‖c‖ < 1`: apply `thm_eb_box_off_center` with standard basis `e_j`
-    have hc_lt : norm3 c < 1 := lt_of_le_of_ne (by linarith) hc1
+  · have hc_lt : norm3 c < 1 := lt_of_le_of_ne (by linarith) hc1
     have hc_sq : normSq3 c < 1 := by
       rw [← norm3_sq]; nlinarith [norm3_nonneg c]
     let e : Fin 3 → Fin 3 → ℝ := fun i j => if i = j then 1 else 0
@@ -745,24 +1248,26 @@ theorem thm_eb_box_ball {d : ℕ} (N : QuantumChannel d 2)
       _ ≤ 1 := by rw [div_le_one hpos]; linarith
 
 /-- **Theorem 1(3b) (Sharp radius-1/3 strong additivity via Shor 2002):**
-    If `-R I ≤ A_j ≤ R I` with `0 ≤ R ≤ 1/3`, then `N` is entanglement breaking, and under
-    `ShorEBAdditivity`, `δ(N, M) = 0` and `χ(N^{⊗ n}) = n χ(N)` for every finite-dimensional
-    partner `M`. -/
+    If `-R I ≤ A_j ≤ R I` with `0 ≤ R ≤ 1/3`, then `N` is entanglement breaking with at most
+    six outcomes, and under `ShorEBAdditivity` (for positive dimensions `d, e₁, e₂ > 0`),
+    `δ(N, M) = 0`, `χ(N ⊗ M) = χ(N) + χ(M)`, and `χ(N^{⊗ n}) = n χ(N)` for every partner `M`. -/
 theorem thm_eb_box_radius_third_strong_additivity {d e₁ e₂ : ℕ}
+    (hd : 0 < d) (he₁ : 0 < e₁) (he₂ : 0 < e₂)
     (hShor : ShorEBAdditivity)
     (N : QuantumChannel d 2) (M : QuantumChannel e₁ e₂) {R : ℝ}
     (hR0 : 0 ≤ R) (hR3 : 3 * R ≤ 1)
     (hplus : ∀ j : Fin 3, ((R : ℂ) • (1 : Matrix (Fin d) (Fin d) ℂ) + adjPauli N j).PosSemidef)
     (hminus : ∀ j : Fin 3, ((R : ℂ) • (1 : Matrix (Fin d) (Fin d) ℂ) - adjPauli N j).PosSemidef) :
-    IsMeasureAndPrepare N ∧
+    IsMeasureAndPrepareLe 6 N ∧
     additivityGap N M = 0 ∧
+    holevoInfoTensor N M = holevoInfoN N 1 + holevoInfoN M 1 ∧
     (∀ n : ℕ, 0 < n → holevoInfoN N n = (n : ℝ) * holevoInfoN N 1) := by
-  have hEB : IsMeasureAndPrepare N := by
+  have hEB6 : IsMeasureAndPrepareLe 6 N := by
     refine thm_eb_box_ball N (fun _ => 0) R hR0 ?_
       (fun j => by simpa using hplus j) (fun j => by simpa using hminus j)
     have h0 : norm3 (fun _ => 0) = 0 := by simp [norm3, normSq3, dot3]
     linarith
-  exact ⟨hEB, hShor N M hEB⟩
+  exact ⟨hEB6, hShor hd he₁ he₂ N M hEB6.toMeasureAndPrepare⟩
 
 /-- **Theorem 1(1 & 3, sharpness on depolarizing channels `D_t`):**
     The unnormalized Choi matrix `2 J_{D_t}` of `depolMap t` has:
@@ -808,6 +1313,59 @@ theorem thm_eb_box_depol_sharpness (t : ℝ) :
   have hnn := (Complex.le_def.mp ((Matrix.posSemidef_iff_dotProduct_mulVec.mp hpsd).2 singlet)).1
   rw [h3, Complex.zero_re] at hnn
   linarith
+
+/-- **Theorem 1(3, sharpness of `1/3` for entanglement breaking):**
+    For every `t ∈ (1/3, 1]`, any channel `N : QuantumChannel 2 2` realizing `depolMap t`
+    satisfies `maxBlochRadius N = t` and `¬ IsMeasureAndPrepare N`. -/
+theorem thm_eb_box_depol_radius_and_not_eb {t : ℝ} (ht0 : 1 / 3 < t) (ht1 : t ≤ 1)
+    (N : QuantumChannel 2 2) (hN : ∀ X, N.applyMat X = depolMap t X) :
+    maxBlochRadius N = t ∧ ¬ IsMeasureAndPrepare N := by
+  have hbloch : ∀ ρ : DensityMatrix 2, blochVec (N.applyMat ρ.mat) = fun j => t * blochVec ρ.mat j := by
+    intro ρ
+    ext j
+    unfold blochVec
+    rw [hN ρ.mat, depolMap, ρ.trace_one, one_smul]
+    simp only [Matrix.add_mul, Matrix.smul_mul, Matrix.one_mul, Matrix.trace_add, Matrix.trace_smul,
+      pauli_trace_zero, smul_eq_mul, mul_zero, add_zero, Complex.mul_re, Complex.ofReal_re,
+      Complex.ofReal_im, zero_mul, sub_zero]
+  have hnorm : ∀ ρ : DensityMatrix 2, norm3 (blochVec (N.applyMat ρ.mat)) = t * norm3 (blochVec ρ.mat) := by
+    intro ρ
+    rw [hbloch ρ]
+    unfold norm3 normSq3 dot3
+    have hmul : ∑ j : Fin 3, (t * blochVec ρ.mat j) * (t * blochVec ρ.mat j) =
+        t ^ 2 * ∑ j : Fin 3, blochVec ρ.mat j * blochVec ρ.mat j := by
+      rw [Finset.mul_sum]; refine Finset.sum_congr rfl fun j _ => by ring
+    rw [hmul, Real.sqrt_mul (sq_nonneg t), Real.sqrt_sq (by linarith : 0 ≤ t)]
+  have hR : maxBlochRadius N = t := by
+    apply le_antisymm
+    · unfold maxBlochRadius
+      have hne : { r : ℝ | ∃ ρ : DensityMatrix 2, r = norm3 (blochVec (N.applyMat ρ.mat)) }.Nonempty :=
+        ⟨_, basisZeroDensity (by norm_num), rfl⟩
+      apply csSup_le hne
+      rintro _ ⟨ρ, rfl⟩
+      rw [hnorm ρ]
+      have hle1 : norm3 (blochVec ρ.mat) ≤ 1 := by
+        have hsq : norm3 (blochVec ρ.mat) ^ 2 ≤ 1 := by rw [norm3_sq]; exact blochVec_normSq_le_one ρ
+        nlinarith [norm3_nonneg (blochVec ρ.mat)]
+      nlinarith
+    · let ρ0 : DensityMatrix 2 := ⟨qubitFromBloch ![0, 0, 1],
+        (qubitFromBloch_posSemidef_iff _).mpr (by norm_num [normSq3, dot3, Fin.sum_univ_three]),
+        qubitFromBloch_trace _⟩
+      have hρ0_norm : norm3 (blochVec ρ0.mat) = 1 := by
+        have hb : blochVec ρ0.mat = ![0, 0, 1] := by
+          ext j; fin_cases j <;> simp [ρ0, blochVec, qubitFromBloch, Matrix.trace, Matrix.mul_apply,
+            Fin.sum_univ_two, Fin.sum_univ_three] <;> norm_num
+        rw [hb]; norm_num [norm3, normSq3, dot3, Fin.sum_univ_three]
+      have hle := norm3_blochVec_le_maxBlochRadius N ρ0
+      rw [hnorm ρ0, hρ0_norm, mul_one] at hle
+      exact hle
+  refine ⟨hR, fun hEB => ?_⟩
+  have hppt := isMeasureAndPrepare_ppt hEB
+  have hJ : unnormChoiMat N =
+      Matrix.of fun p q : Fin 2 × Fin 2 => (depolMap t (Matrix.single p.1 q.1 (1 : ℂ))) p.2 q.2 := by
+    ext p q; simp [unnormChoiMat, hN]
+  rw [hJ] at hppt
+  exact (thm_eb_box_depol_sharpness t).2.2.2 ht0 hppt
 
 end
 end InfoTheory.PaperProofs.ClassicalCapacityAdditivityBounds

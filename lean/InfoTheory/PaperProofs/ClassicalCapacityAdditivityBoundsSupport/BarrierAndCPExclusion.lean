@@ -1,24 +1,25 @@
 import InfoTheory.PaperProofs.ClassicalCapacityAdditivityBoundsSupport.Basic
 import InfoTheory.PaperProofs.ClassicalCapacityAdditivityBoundsSupport.CitedInputs
+import InfoTheory.PaperProofs.ClassicalCapacityAdditivityBoundsSupport.PinchingAndChi2
 import Mathlib.Analysis.SpecialFunctions.Log.Deriv
 import Mathlib.Analysis.Calculus.MeanValue
+import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
 
 /-!
 # Theorem 4: Sharpness of the Block-Positive Relaxation and CP Saturation Exclusion
 
-Formalizes every part of Theorem 4 (`thm:barrier`) in
+Formalizes the analytic/algebraic cores of Theorem 4 (`thm:barrier`) in
 `paper/classical-capacity-additivity-bounds/main.tex`:
-1. `thm_barrier_one_sided_sharpness`: for every `R ∈ (1/2, 1)`, the family `τ_t` has
-   block-positive rescaling `(D_{1/R} ⊗ D_{1/S})(τ_t)`, exact eigenvalues `λ_±^{(1)}(t), λ_±^{(2)}(t)`,
-   and negative entropy derivative at `t = 0` for `S` sufficiently close to `1`, yielding
-   full-rank `τ_t` with `H(τ_t) < b(R) + b(S)`.
-2. `thm_barrier_rational_states`: exact rational algebraic certification of both the boundary
-   block-positive separable state `τ_*` and the strictly block-positive separable state `τ_*'`
-   at `R = 13/20` (PSD, PPT, `Q(u) ≥ 0` / `Q(u) > 0`, exact eigenvalues; paired with `NUMERIC`
-   for the entropy evaluations and `R_BP` corner onset).
-3. `thm_barrier_cp_saturation` & `thm_barrier_cp_excludes`: complete-positivity saturation bound
-   `|⟨01|τ|10⟩| ≤ (R(1-S) + S(1-R))/4` (and `√t`-tightening), proving neither `τ_*` nor `τ_t`
-   (`t > 0`, `R, S > 1/2`) can be realized by any pair of qubit-output channels of radii `R, S`.
+1. `thm_barrier_one_sided_sharpness` & `pureState_transposeOutput_blockPositive`: for every
+   `R ∈ (1/2, 1)` and `ε₀ > 0`, there exist `S ∈ (max R (1 - ε₀), 1)` and `t ∈ (0, 1)` with all
+   four eigenvalues `tauEig*` strictly positive and `tauEntropy R S t < bNat R + bNat S`, and
+   `(|ψ⟩⟨ψ|)^Γ` is block-positive.
+2. `thm_barrier_rational_states` & `thm_barrier_rank3_onset_strictAnti`: exact rational algebraic
+   certification of `τ_*` and `τ_*'` at `R = 13/20`, plus strict monotonicity of the normalized
+   rank-3 corner gap on `k ∈ (0, 1/2)` certifying uniqueness of the onset crossing `R_BP`
+   (paired with `NUMERIC` for the entropy evaluations and rational sign checks).
+3. `thm_barrier_cp_saturation` & `thm_barrier_cp_excludes`: scalar complete-positivity saturation
+   inequalities excluding `τ_*` and `τ_t` (channel-level compression derivation remains analytic).
 -/
 
 open Matrix
@@ -187,12 +188,14 @@ theorem tauEntropy_hasDerivAt_zero {R S : ℝ} (hR0 : 0 < R) (hRS : R < S) (hS1 
     ((R + S) / 8) * hl1 + (((S - R) ^ 2 - 4 * R ^ 2 * S ^ 2) / (8 * (S - R))) * hl2
 
 set_option maxHeartbeats 400000 in
-/-- **Theorem 4(1) (One-sided sharpness at `R = 1/2`):**
-    For every `R ∈ (1/2, 1)`, the derivative of `H(τ_t)` at `t = 0` is strictly negative for
-    `S ∈ (R, 1)` sufficiently close to `1`, yielding `t ∈ (0, 1)` with all four eigenvalues
-    strictly positive and `H(τ_t) < b(R) + b(S)`. -/
-theorem thm_barrier_one_sided_sharpness {R : ℝ} (hR1 : 1 / 2 < R) (hR2 : R < 1) :
-    ∃ S : ℝ, R < S ∧ S < 1 ∧
+/-- **Theorem 4(1) (One-sided sharpness at `R = 1/2`, arbitrarily close to `S = 1`):**
+    For every `R ∈ (1/2, 1)` and every `ε₀ > 0`, there exist `S ∈ (max R (1 - ε₀), 1)`
+    and `t ∈ (0, 1)` such that the two-qubit state `τ_t = (D_R ⊗ D_S)(|ψ_t⟩⟨ψ_t|^Γ)` has
+    block-positive rescaling `(D_{1/R} ⊗ D_{1/S})(τ_t)`, all four eigenvalues strictly positive,
+    and `H(τ_t) < b(R) + b(S)`. -/
+theorem thm_barrier_one_sided_sharpness {R : ℝ} (hR1 : 1 / 2 < R) (hR2 : R < 1)
+    {ε₀ : ℝ} (hε₀ : 0 < ε₀) :
+    ∃ S : ℝ, max R (1 - ε₀) < S ∧ S < 1 ∧
       ∃ t : ℝ, 0 < t ∧ t < 1 ∧
         0 < tauEig1p R S t ∧ 0 < tauEig1m R S t ∧ 0 < tauEig2p R S t ∧ 0 < tauEig2m R S t ∧
         tauEntropy R S t < bNat R + bNat S := by
@@ -204,14 +207,19 @@ theorem thm_barrier_one_sided_sharpness {R : ℝ} (hR1 : 1 / 2 < R) (hR2 : R < 1
     have hlog : 0 < Real.log (4 / (1 - R)) := Real.log_pos h4
     have hdiv : 0 < 1 / (1 - R) := by positivity
     nlinarith
-  let ε : ℝ := min ((1 - R) / 2) (min ((2 * R ^ 2 + R - 1) / 4) (Real.exp (-(4 * M / δ))))
+  let ε : ℝ := min (ε₀ / 2) (min ((1 - R) / 2) (min ((2 * R ^ 2 + R - 1) / 4) (Real.exp (-(4 * M / δ)))))
   have hε_pos : 0 < ε := by
-    refine lt_min (by linarith) (lt_min (by nlinarith) (Real.exp_pos _))
-  have hε_le1 : ε ≤ (1 - R) / 2 := min_le_left _ _
-  have hε_le2 : ε ≤ (2 * R ^ 2 + R - 1) / 4 := le_trans (min_le_right _ _) (min_le_left _ _)
-  have hε_le3 : ε ≤ Real.exp (-(4 * M / δ)) := le_trans (min_le_right _ _) (min_le_right _ _)
+    refine lt_min (by linarith) (lt_min (by linarith) (lt_min (by nlinarith) (Real.exp_pos _)))
+  have hε_le0 : ε ≤ ε₀ / 2 := min_le_left _ _
+  have hε_le1 : ε ≤ (1 - R) / 2 := le_trans (min_le_right _ _) (min_le_left _ _)
+  have hε_le2 : ε ≤ (2 * R ^ 2 + R - 1) / 4 :=
+    le_trans (min_le_right _ _) (le_trans (min_le_right _ _) (min_le_left _ _))
+  have hε_le3 : ε ≤ Real.exp (-(4 * M / δ)) :=
+    le_trans (min_le_right _ _) (le_trans (min_le_right _ _) (min_le_right _ _))
   let S : ℝ := 1 - ε
   have hRS : R < S := by unfold S; linarith
+  have hS_eps : 1 - ε₀ < S := by unfold S; linarith
+  have hS_max : max R (1 - ε₀) < S := max_lt hRS hS_eps
   have hS1 : S < 1 := by unfold S; linarith
   have hS_half : 1 / 2 < S := by linarith
   have hSR_lo : (1 - R) / 2 ≤ S - R := by unfold S; linarith
@@ -309,7 +317,7 @@ theorem thm_barrier_one_sided_sharpness {R : ℝ} (hR1 : 1 / 2 < R) (hR2 : R < 1
         _ ≤ (-(δ / 2)) * (4 * M / δ) := mul_le_mul_of_nonpos_left hlog_eps (by linarith)
         _ = -2 * M := by field_simp; ring
     linarith
-  refine ⟨S, hRS, hS1, ?_⟩
+  refine ⟨S, hS_max, hS1, ?_⟩
   have hd0 := tauEntropy_hasDerivAt_zero (by linarith) hRS hS1
   have htend := hd0.tendsto_slope_zero_right
   have hev_lt : ∀ᶠ t in nhdsWithin (0 : ℝ) (Set.Ioi 0),
@@ -428,6 +436,206 @@ theorem thm_barrier_rational_states :
       unfold barrierQuad; dsimp only [R, r, t1, t3']; ring
     rw [hid]
     nlinarith [hu.1, hu.2]
+
+/-! ### Theorem 4(2, Onset Uniqueness): Strict Monotonicity of the Rank-3 Corner Violation -/
+
+/-- Binary entropy deficit `Δ_D(z) = (1 + z) ln(1 + z) + (1 - z) ln(1 - z) = 2(ln 2 - b(z))`. -/
+def deltaD (z : ℝ) : ℝ :=
+  (1 + z) * Real.log (1 + z) + (1 - z) * Real.log (1 - z)
+
+/-- Normalized rank-3 corner gap in terms of `k = (1 - R²) / (1 + R²) ∈ (0, 1/2]`:
+    `2 ln 2 - (1/k)(Δ_D(√(1 - k²)) - Δ_D(√(1 - 2 k² / (1 - k))))`. -/
+def rank3NormalizedGap (k : ℝ) : ℝ :=
+  2 * Real.log 2 - (1 / k) * (deltaD (Real.sqrt (1 - k ^ 2)) - deltaD (Real.sqrt (1 - 2 * k ^ 2 / (1 - k))))
+
+/-- Derivative of `x ↦ Δ_D(√x)` on `(0, 1)` equals `phiFun x`. -/
+theorem hasDerivAt_deltaD_sqrt {x : ℝ} (hx0 : 0 < x) (hx1 : x < 1) :
+    HasDerivAt (fun t => deltaD (Real.sqrt t)) (phiFun x) x := by
+  have h1 : ∀ t ∈ Set.Ioo (0 : ℝ) 1, deltaD (Real.sqrt t) = 2 * Real.log 2 - 2 * sNat t := by
+    intro t ht
+    have hrt_nn : 0 ≤ Real.sqrt t := Real.sqrt_nonneg t
+    have hrt_lt1 : Real.sqrt t < 1 := by
+      rw [← Real.sqrt_one]; exact Real.sqrt_lt_sqrt ht.1.le ht.2
+    have hp : 0 < 1 + Real.sqrt t := by linarith
+    have hm : 0 < 1 - Real.sqrt t := by linarith
+    unfold deltaD sNat bNat hNat
+    have hrew : 1 - (1 + Real.sqrt t) / 2 = (1 - Real.sqrt t) / 2 := by ring
+    rw [hrew, Real.log_div hp.ne' (by norm_num), Real.log_div hm.ne' (by norm_num)]
+    ring
+  have hd_s := hasDerivAt_sNat hx0 hx1
+  have hd_rhs : HasDerivAt (fun t => 2 * Real.log 2 - 2 * sNat t) (phiFun x) x := by
+    have h := (hd_s.const_mul 2).const_sub (2 * Real.log 2)
+    exact h.congr_deriv (by ring)
+  exact hd_rhs.congr_of_eventuallyEq (Filter.eventually_of_mem (Ioo_mem_nhds hx0 hx1) h1)
+
+/-- Pointwise derivative `∂_k [k · phiFun (1 - v k²)] = (phiFun x - 1) / x > 0`
+    for `x = 1 - v k² ∈ (0, 1)` (`v > 0, k > 0`). -/
+theorem hasDerivAt_k_mul_phiFun {v k : ℝ} (hv : 0 < v) (hk : 0 < k) (hvk : v * k ^ 2 < 1) :
+    HasDerivAt (fun s => s * phiFun (1 - v * s ^ 2))
+      ((phiFun (1 - v * k ^ 2) - 1) / (1 - v * k ^ 2)) k := by
+  set x := 1 - v * k ^ 2
+  have hx0 : 0 < x := by linarith
+  have hx1 : x < 1 := by
+    have hpos : 0 < v * k ^ 2 := mul_pos hv (sq_pos_of_pos hk)
+    linarith
+  have hd_x : HasDerivAt (fun s => 1 - v * s ^ 2) (-2 * v * k) k := by
+    have hsq : HasDerivAt (fun s : ℝ => s ^ 2) (2 * k) k := by
+      simpa using hasDerivAt_pow 2 k
+    exact ((hsq.const_mul v).const_sub 1).congr_deriv (by ring)
+  have hd_phi : HasDerivAt phiFun ((1 / (1 - x) - phiFun x) / (2 * x)) x :=
+    hasDerivAt_phiFun hx0 hx1
+  have hcomp : HasDerivAt (fun s => phiFun (1 - v * s ^ 2))
+      (((1 / (1 - x) - phiFun x) / (2 * x)) * (-2 * v * k)) k :=
+    HasDerivAt.comp (h₂ := phiFun) (h := fun s => 1 - v * s ^ 2) k hd_phi hd_x
+  have hmul := (hasDerivAt_id k).mul hcomp
+  refine hmul.congr_deriv ?_
+  have h1x : 1 - x = v * k ^ 2 := by unfold x; ring
+  have hxne : x ≠ 0 := hx0.ne'
+  have h1xne : 1 - x ≠ 0 := by rw [h1x]; positivity
+  have hvne : v ≠ 0 := hv.ne'
+  have hkne : k ≠ 0 := hk.ne'
+  change 1 * phiFun x + k * (((1 / (1 - x) - phiFun x) / (2 * x)) * (-2 * v * k)) = (phiFun x - 1) / x
+  rw [h1x] at h1xne ⊢
+  field_simp; ring
+
+/-- For fixed `v > 0`, `k ↦ k * phiFun (1 - v * k²)` is strictly increasing on `{k > 0 | v k² < 1}`. -/
+theorem strictMono_k_mul_phiFun {v k₁ k₂ : ℝ} (hv : 0 < v) (hk₁ : 0 < k₁) (hk12 : k₁ < k₂)
+    (hvk₂ : v * k₂ ^ 2 < 1) :
+    k₁ * phiFun (1 - v * k₁ ^ 2) < k₂ * phiFun (1 - v * k₂ ^ 2) := by
+  have hdiff : ∀ s ∈ Set.Icc k₁ k₂,
+      HasDerivAt (fun t => t * phiFun (1 - v * t ^ 2))
+        ((phiFun (1 - v * s ^ 2) - 1) / (1 - v * s ^ 2)) s := by
+    intro s hs
+    have hs0 : 0 < s := lt_of_lt_of_le hk₁ hs.1
+    have hvs : v * s ^ 2 < 1 := by
+      have hs2 : s ^ 2 ≤ k₂ ^ 2 := by nlinarith [hs.2, hs0]
+      nlinarith [hv, hvk₂, hs2]
+    exact hasDerivAt_k_mul_phiFun hv hs0 hvs
+  have hpos : ∀ s ∈ Set.Ioo k₁ k₂, 0 < (phiFun (1 - v * s ^ 2) - 1) / (1 - v * s ^ 2) := by
+    intro s hs
+    have hs0 : 0 < s := lt_trans hk₁ hs.1
+    have hx0 : 0 < 1 - v * s ^ 2 := by
+      have hs2 : s ^ 2 ≤ k₂ ^ 2 := by nlinarith [hs.2, hs0]
+      nlinarith [hv, hvk₂, hs2]
+    have hx1 : 1 - v * s ^ 2 < 1 := by
+      have hpos : 0 < v * s ^ 2 := mul_pos hv (sq_pos_of_pos hs0)
+      linarith
+    have hphi := phiFun_ge_one_add_third hx0.le hx1
+    exact div_pos (by linarith) hx0
+  have hmono := strictMonoOn_of_deriv_pos (convex_Icc k₁ k₂)
+    (fun s hs => (hdiff s hs).continuousAt.continuousWithinAt)
+    (fun s hs => by
+      rw [interior_Icc] at hs
+      rw [(hdiff s ⟨hs.1.le, hs.2.le⟩).deriv]
+      exact hpos s hs)
+  exact hmono ⟨le_rfl, hk12.le⟩ ⟨hk12.le, le_rfl⟩ hk12
+
+set_option maxHeartbeats 400000 in
+/-- **Theorem 4(2, Onset Uniqueness):**
+    `rank3NormalizedGap` is strictly decreasing in `k ∈ (0, 1/2)` (hence strictly increasing in
+    `R ∈ (1/√3, 1)`). Consequently, any two points `k₁ < k₂` in `(0, 1/2)` with opposite signs
+    of `rank3NormalizedGap` bracket a unique crossing. -/
+theorem thm_barrier_rank3_onset_strictAnti :
+    StrictAntiOn rank3NormalizedGap (Set.Ioo 0 (1 / 2)) := by
+  intro k₁ hk₁ k₂ hk₂ hk12
+  have hcont_k : ∀ k ∈ Set.Ioo (0 : ℝ) (1 / 2),
+      ContinuousOn (fun v => k * phiFun (1 - v * k ^ 2)) (Set.Icc 1 (2 / (1 - k))) := by
+    intro k hk v hv
+    have h1k : 0 < 1 - k := by linarith [hk.2]
+    have hx0 : 0 < 1 - v * k ^ 2 := by
+      have h1 : v * k ^ 2 ≤ (2 / (1 - k)) * k ^ 2 := mul_le_mul_of_nonneg_right hv.2 (sq_nonneg k)
+      have h2 : (2 / (1 - k)) * k ^ 2 < 1 := by
+        rw [div_mul_eq_mul_div, div_lt_one h1k]; nlinarith [hk.1, hk.2]
+      linarith
+    have hx1 : 1 - v * k ^ 2 < 1 := by
+      have : 0 < v * k ^ 2 := mul_pos (by linarith [hv.1]) (sq_pos_of_pos hk.1)
+      linarith
+    have hphi_c : ContinuousAt phiFun (1 - v * k ^ 2) := (hasDerivAt_phiFun hx0 hx1).continuousAt
+    have hlin_c : ContinuousAt (fun t : ℝ => 1 - t * k ^ 2) v := by fun_prop
+    exact (ContinuousAt.const_mul
+      (ContinuousAt.comp (g := phiFun) (f := fun t : ℝ => 1 - t * k ^ 2) hphi_c hlin_c) k).continuousWithinAt
+  -- By FTC, `(1/k)(Δ_D(√(1-k²)) - Δ_D(√(1 - 2k²/(1-k)))) = ∫_1^{2/(1-k)} k * phiFun (1 - v k²) dv`
+  have hftc : ∀ k ∈ Set.Ioo (0 : ℝ) (1 / 2),
+      (1 / k) * (deltaD (Real.sqrt (1 - k ^ 2)) - deltaD (Real.sqrt (1 - 2 * k ^ 2 / (1 - k)))) =
+      ∫ v in (1 : ℝ)..(2 / (1 - k)), k * phiFun (1 - v * k ^ 2) := by
+    intro k hk
+    have h1k : 0 < 1 - k := by linarith [hk.2]
+    have hupper : 1 < 2 / (1 - k) := (one_lt_div h1k).mpr (by linarith [hk.1, hk.2])
+    let F : ℝ → ℝ := fun v => -(1 / k) * deltaD (Real.sqrt (1 - v * k ^ 2))
+    have hF_deriv : ∀ v ∈ Set.uIcc (1 : ℝ) (2 / (1 - k)),
+        HasDerivAt F (k * phiFun (1 - v * k ^ 2)) v := by
+      intro v hv
+      rw [Set.uIcc_of_le hupper.le] at hv
+      have hx0 : 0 < 1 - v * k ^ 2 := by
+        have h1 : v * k ^ 2 ≤ (2 / (1 - k)) * k ^ 2 := mul_le_mul_of_nonneg_right hv.2 (sq_nonneg k)
+        have h2 : (2 / (1 - k)) * k ^ 2 < 1 := by
+          rw [div_mul_eq_mul_div, div_lt_one h1k]; nlinarith [hk.1, hk.2]
+        linarith
+      have hx1 : 1 - v * k ^ 2 < 1 := by
+        have : 0 < v * k ^ 2 := mul_pos (by linarith [hv.1]) (sq_pos_of_pos hk.1)
+        linarith
+      have hd1 : HasDerivAt (fun t => 1 - t * k ^ 2) (-(k ^ 2)) v := by
+        have := ((hasDerivAt_id v).mul_const (k ^ 2)).const_sub 1
+        exact this.congr_deriv (by ring)
+      have hd2 := (hasDerivAt_deltaD_sqrt hx0 hx1).comp v hd1
+      have hd3 := hd2.const_mul (-(1 / k))
+      refine hd3.congr_deriv ?_
+      have hkne : k ≠ 0 := hk.1.ne'
+      field_simp
+    have hcont : ContinuousOn (fun v => k * phiFun (1 - v * k ^ 2)) (Set.uIcc 1 (2 / (1 - k))) := by
+      rw [Set.uIcc_of_le hupper.le]; exact hcont_k k hk
+    have hint := intervalIntegral.integral_eq_sub_of_hasDerivAt hF_deriv hcont.intervalIntegrable
+    rw [hint]
+    dsimp only [F]
+    have h1 : 1 - 1 * k ^ 2 = 1 - k ^ 2 := by ring
+    have h2 : 1 - 2 / (1 - k) * k ^ 2 = 1 - 2 * k ^ 2 / (1 - k) := by ring
+    rw [h1, h2]
+    ring
+  unfold rank3NormalizedGap
+  rw [hftc k₁ hk₁, hftc k₂ hk₂]
+  have h1k₁ : 0 < 1 - k₁ := by linarith [hk₁.2]
+  have h1k₂ : 0 < 1 - k₂ := by linarith [hk₂.2]
+  have hu₁ : 1 < 2 / (1 - k₁) := (one_lt_div h1k₁).mpr (by linarith [hk₁.1, hk₁.2])
+  have hu12 : 2 / (1 - k₁) < 2 / (1 - k₂) :=
+    div_lt_div_of_pos_left (by norm_num) h1k₂ (by linarith)
+  have hcont1 := hcont_k k₁ hk₁
+  have hcont2 := hcont_k k₂ hk₂
+  have hsplit : ∫ v in (1 : ℝ)..(2 / (1 - k₂)), k₂ * phiFun (1 - v * k₂ ^ 2) =
+      (∫ v in (1 : ℝ)..(2 / (1 - k₁)), k₂ * phiFun (1 - v * k₂ ^ 2)) +
+      (∫ v in (2 / (1 - k₁))..(2 / (1 - k₂)), k₂ * phiFun (1 - v * k₂ ^ 2)) :=
+    (intervalIntegral.integral_add_adjacent_intervals
+      ((hcont2.mono (Set.Icc_subset_Icc_right hu12.le)).intervalIntegrable_of_Icc hu₁.le)
+      ((hcont2.mono (Set.Icc_subset_Icc_left hu₁.le)).intervalIntegrable_of_Icc hu12.le)).symm
+  have hmono_part : ∫ v in (1 : ℝ)..(2 / (1 - k₁)), k₁ * phiFun (1 - v * k₁ ^ 2) ≤
+      ∫ v in (1 : ℝ)..(2 / (1 - k₁)), k₂ * phiFun (1 - v * k₂ ^ 2) := by
+    refine intervalIntegral.integral_mono_on hu₁.le (hcont1.intervalIntegrable_of_Icc hu₁.le)
+      ((hcont2.mono (Set.Icc_subset_Icc_right hu12.le)).intervalIntegrable_of_Icc hu₁.le) ?_
+    intro v hv
+    have hv0 : 0 < v := by linarith [hv.1]
+    have hvk2 : v * k₂ ^ 2 < 1 := by
+      have h1 : v * k₂ ^ 2 ≤ (2 / (1 - k₂)) * k₂ ^ 2 :=
+        mul_le_mul_of_nonneg_right (le_trans hv.2 hu12.le) (sq_nonneg k₂)
+      have h2 : (2 / (1 - k₂)) * k₂ ^ 2 < 1 := by rw [div_mul_eq_mul_div, div_lt_one h1k₂]; nlinarith [hk₂.1, hk₂.2]
+      linarith
+    exact (strictMono_k_mul_phiFun hv0 hk₁.1 hk12 hvk2).le
+  have htail_pos : 0 < ∫ v in (2 / (1 - k₁))..(2 / (1 - k₂)), k₂ * phiFun (1 - v * k₂ ^ 2) := by
+    have hlb : ∫ _v in (2 / (1 - k₁))..(2 / (1 - k₂)), k₂ ≤
+        ∫ v in (2 / (1 - k₁))..(2 / (1 - k₂)), k₂ * phiFun (1 - v * k₂ ^ 2) := by
+      refine intervalIntegral.integral_mono_on hu12.le intervalIntegrable_const
+        ((hcont2.mono (Set.Icc_subset_Icc_left hu₁.le)).intervalIntegrable_of_Icc hu12.le) ?_
+      intro v hv
+      have hx0 : 0 < 1 - v * k₂ ^ 2 := by
+        have h1 : v * k₂ ^ 2 ≤ (2 / (1 - k₂)) * k₂ ^ 2 := mul_le_mul_of_nonneg_right hv.2 (sq_nonneg k₂)
+        have h2 : (2 / (1 - k₂)) * k₂ ^ 2 < 1 := by rw [div_mul_eq_mul_div, div_lt_one h1k₂]; nlinarith [hk₂.1, hk₂.2]
+        linarith
+      have hx1 : 1 - v * k₂ ^ 2 < 1 := by
+        have : 0 < v * k₂ ^ 2 := mul_pos (by linarith [hv.1, hu₁]) (sq_pos_of_pos hk₂.1); linarith
+      have hphi := phiFun_ge_one_add_third hx0.le hx1
+      nlinarith [hk₂.1]
+    rw [intervalIntegral.integral_const, smul_eq_mul] at hlb
+    have hpos_const : 0 < (2 / (1 - k₂) - 2 / (1 - k₁)) * k₂ := mul_pos (by linarith) hk₂.1
+    linarith
+  linarith
 
 /-! ### Theorem 4(3): Complete-Positivity Exclusion at Saturated Longitudinal Correlation -/
 

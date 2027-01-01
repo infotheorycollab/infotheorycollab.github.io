@@ -11,18 +11,19 @@ Formalizes:
   certification in $\Sigma_4$, unconditionally in Lean 4).
 - **Proposition 1 (`prop:lw-nonlin`):**
   - Part (1): `lw_deficit_identity`, `matus_k1_eq_zy`, `matus_value_rays`.
-  - Part (2): explicit 6-atom binary family $P_\delta$ (`pdeltaProbDist`), exact vanishing
-    `pdelta_cmi_ABD_zero`, `pdelta_mi_CD_zero`, exact formulas `pdelta_mi_CAB`, `pdelta_cmi_ACB`,
-    `pdelta_cmi_BCA_eq`, asymptotic expansions `pdelta_asymptotics`, refutation of linear
-    robustness `refute_linear_robustness`, and sharp $\Omega(\varepsilon^{2/3})$ modulus barrier
-    `modulus_lower_bound` with `(8 * Real.log 2) ^ (-(1:ℝ)/3) ∈ (0.5649736, 0.5649737)`.
+  - Part (2): the six-atom law `pdeltaProbDist`, finite estimates
+    `pdelta_quantitative_bounds`, linear-robustness counterexample
+    `refute_linear_robustness`, and modulus bound `modulus_lower_bound`.
+    The native entropy identities and asymptotic orders are in `SixAtom.lean`.
 - **Proposition 2 (`prop:inner-sep`):**
   - Part (1): `vamos_rayI_decomp` and `vamos_in_closure_of_rayI`.
-  - Part (2): `ingleton_ABCE_eq`, `ingleton_AECD_eq`, `F1_to_F4_nonneg_on_S5_vamos`,
-    `F1_to_F4_min_on_rays`, and `F1_to_F4_nonneg_on_stab_classical`.
+  - Part (2): `ingleton_E_identities`, `F1_to_F4_nonneg_on_S5_vamos`, `F1_to_F4_min_on_rays`
+    (with hull nonnegativity `F1_to_F4_nonneg_on_stab_gamma4_hull`, zero attainment, and orbit
+    stabilizer orders in `InnerSeparation.lean`).
   - Part (3): Hamming distance $\ge 3$ for $|\Phi(p)\rangle$ and $|\Psi_{14}\rangle$, exact
-    marginal entropy formulas `phi_state_exact_formulas`, `phi_one_sixth_witness`,
-    `psi14_witness`, and strict separation `stab_classical_strict_subset`.
+    marginal entropy formulas `phi_state_exact_formulas`, `phi_one_sixth_witness`, and
+    `psi14_witness` (with concrete `FourPartyState 3` instantiations and hull exit in
+    `CodeStates.lean`).
 -/
 
 open scoped BigOperators

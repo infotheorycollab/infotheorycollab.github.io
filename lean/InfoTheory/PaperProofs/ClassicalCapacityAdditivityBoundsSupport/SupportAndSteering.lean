@@ -20,7 +20,7 @@ Formalizes:
      `‖C n‖² ≤ (R² - ‖a‖²)(S² - (b·n)²)` and `‖Cᵀ m‖² ≤ (S² - ‖b‖²)(R² - (a·m)²)`.
 -/
 
-open Matrix
+open Matrix InfoTheory.Bridge
 open scoped BigOperators Matrix Kronecker ComplexOrder
 
 namespace InfoTheory.PaperProofs.ClassicalCapacityAdditivityBounds
@@ -30,59 +30,110 @@ noncomputable section
 /-! ### Proposition 1: Support Restriction and Choi-Rank Obstruction -/
 
 /-- **Proposition 1(1a):** Under Gour–Roy (2008) entanglement-of-formation monotonicity,
-    `S_min(N ⊗ M) ≥ max(S_min(N), S_min(M))` (using symmetry between the two factors). -/
+    `S_min(N ⊗ M) ≥ max(S_min(N), S_min(M))` for all positive-dimensional CPTP channels `N, M`. -/
 theorem prop_support_minOut_ge_max {d₁ d₂ e₁ e₂ : ℕ}
+    (hd₁ : 0 < d₁) (hd₂ : 0 < d₂) (he₁ : 0 < e₁) (he₂ : 0 < e₂)
     (hGR : GourRoyEFMonotonicity)
-    (N : QuantumChannel d₁ d₂) (M : QuantumChannel e₁ e₂)
-    (hcomm : minOutNatTensor N M = minOutNatTensor M N) :
+    (N : QuantumChannel d₁ d₂) (M : QuantumChannel e₁ e₂) :
     max (minOutNat N) (minOutNat M) ≤ minOutNatTensor N M := by
-  exact max_le (hGR N M) (hcomm ▸ hGR M N)
+  exact max_le (hGR hd₁ hd₂ he₁ he₂ N M)
+    (minOutNatTensor_comm N M ▸ hGR he₁ he₂ hd₁ hd₂ M N)
 
-/-- **Proposition 1(1b):** If `S_min(N) = 0` (pure output) and `δ(N, M) ≥ 0` (subadditivity
-    of `S_min` on product inputs), then `δ(N, M) = 0`. -/
+/-- **Proposition 1(1b):** If `S_min(N) = 0` (pure output), then `δ(N, M) = 0`
+    for every positive-dimensional CPTP partner `M`. -/
 theorem prop_support_pure_output_additive {d₁ d₂ e₁ e₂ : ℕ}
+    (hd₁ : 0 < d₁) (hd₂ : 0 < d₂) (he₁ : 0 < e₁) (he₂ : 0 < e₂)
     (hGR : GourRoyEFMonotonicity)
     (N : QuantumChannel d₁ d₂) (M : QuantumChannel e₁ e₂)
-    (hcomm : minOutNatTensor N M = minOutNatTensor M N)
-    (hsub : minOutNatTensor N M ≤ minOutNat N + minOutNat M)
     (hpure : minOutNat N = 0) :
     additivityGap N M = 0 := by
   unfold additivityGap
-  have hge := prop_support_minOut_ge_max hGR N M hcomm
+  have hge := prop_support_minOut_ge_max hd₁ hd₂ he₁ he₂ hGR N M
   have hM : minOutNat M ≤ minOutNatTensor N M := le_trans (le_max_right _ _) hge
+  have hsub := minOutNatTensor_le_add hd₁ he₁ N M
   linarith
 
-/-- **Proposition 1(2a):** Restricting `N, M` to local Schmidt supports `S, T` of a minimizing
-    input can only increase single-channel minima while preserving `S_min(N ⊗ M)`, so
-    `δ(N_S, M_T) ≥ δ(N, M) > 0`, and neither restricted channel has a pure output (`S_min > 0`). -/
-theorem prop_support_restriction_gap {d₁ e₁ r : ℕ}
+/-- Restriction of a quantum channel `N : M_d₁ → M_d₂` to an `r`-dimensional subspace
+    embedded via an isometry `V : M_{d₁ × r}(ℂ)` (`Vᴴ * V = 1`). -/
+def restrictChannel {d₁ d₂ r : ℕ} (N : QuantumChannel d₁ d₂)
+    (V : Matrix (Fin d₁) (Fin r) ℂ) (hV : Vᴴ * V = 1) : QuantumChannel r d₂ where
+  numKraus := N.numKraus
+  kraus := fun a => N.kraus a * V
+  tracePreserving := by
+    have h : ∑ a : Fin N.numKraus, (N.kraus a * V)ᴴ * (N.kraus a * V) =
+        Vᴴ * (∑ a : Fin N.numKraus, (N.kraus a)ᴴ * N.kraus a) * V := by
+      simp only [Matrix.conjTranspose_mul, Matrix.mul_assoc, Matrix.mul_sum, Matrix.sum_mul]
+    rw [h, N.tracePreserving, Matrix.mul_one, hV]
+
+theorem restrictChannel_applyMat {d₁ d₂ r : ℕ} (N : QuantumChannel d₁ d₂)
+    (V : Matrix (Fin d₁) (Fin r) ℂ) (hV : Vᴴ * V = 1) (ρ : Matrix (Fin r) (Fin r) ℂ) :
+    (restrictChannel N V hV).applyMat ρ = N.applyMat (V * ρ * Vᴴ) := by
+  unfold restrictChannel QuantumChannel.applyMat
+  refine Finset.sum_congr rfl fun a _ => ?_
+  simp only [Matrix.conjTranspose_mul, Matrix.mul_assoc]
+
+theorem minOutNat_le_restrictChannel {d₁ d₂ r : ℕ} (hr : 0 < r)
+    (N : QuantumChannel d₁ d₂) (V : Matrix (Fin d₁) (Fin r) ℂ) (hV : Vᴴ * V = 1) :
+    minOutNat N ≤ minOutNat (restrictChannel N V hV) := by
+  have hBdd : BddBelow { x : ℝ | ∃ ρ : DensityMatrix d₁, x = natEntropy (N.applyMat ρ.mat) } := by
+    refine ⟨0, ?_⟩
+    rintro _ ⟨ρ, rfl⟩
+    exact natEntropy_nonneg_of_posSemidef_trace_one
+      (applyMat_posSemidef N ρ.posSemidef) (by rw [applyMat_trace, ρ.trace_one])
+  have hne : { x : ℝ | ∃ ρ : DensityMatrix r, x = natEntropy ((restrictChannel N V hV).applyMat ρ.mat) }.Nonempty :=
+    ⟨_, basisZeroDensity hr, rfl⟩
+  unfold minOutNat
+  apply le_csInf hne
+  rintro _ ⟨ρ, rfl⟩
+  rw [restrictChannel_applyMat]
+  let ρ' : DensityMatrix d₁ :=
+    ⟨V * ρ.mat * Vᴴ, ρ.posSemidef.mul_mul_conjTranspose_same V, by
+      rw [Matrix.trace_mul_comm, ← Matrix.mul_assoc, hV, Matrix.one_mul, ρ.trace_one]⟩
+  exact csInf_le hBdd ⟨ρ', rfl⟩
+
+/-- **Proposition 1(2a):** Restricting `N, M` to `r`-dimensional local Schmidt supports
+    via isometries `V_S, V_T` preserves `S_min(N ⊗ M)` when a minimizer lies in `ran(V_S ⊗ V_T)`,
+    can only increase single-channel minima, and forces `δ(N_S, M_T) ≥ δ(N, M) > 0`
+    and `S_min(N_S) > 0`, `S_min(M_T) > 0`. -/
+theorem prop_support_restriction_gap {d₁ e₁ r : ℕ} (hd₁ : 0 < d₁) (he₁ : 0 < e₁) (hr : 0 < r)
     (hGR : GourRoyEFMonotonicity)
     (N : QuantumChannel d₁ 2) (M : QuantumChannel e₁ 2)
-    (NS MT : QuantumChannel r 2)
-    (hNS : minOutNat N ≤ minOutNat NS)
-    (hMT : minOutNat M ≤ minOutNat MT)
-    (hTens : minOutNatTensor NS MT = minOutNatTensor N M)
-    (hcomm : minOutNatTensor NS MT = minOutNatTensor MT NS)
-    (hgap : 0 < additivityGap N M)
-    (hnonneg_NS : 0 ≤ minOutNat NS)
-    (hnonneg_MT : 0 ≤ minOutNat MT) :
+    (VS : Matrix (Fin d₁) (Fin r) ℂ) (hVS : VSᴴ * VS = 1)
+    (VT : Matrix (Fin e₁) (Fin r) ℂ) (hVT : VTᴴ * VT = 1)
+    (ρ₀ : DensityMatrix (r * r))
+    (hmin : natEntropy (tensorChannelApply (restrictChannel N VS hVS) (restrictChannel M VT hVT) ρ₀.mat) =
+      minOutNatTensor N M)
+    (hgap : 0 < additivityGap N M) :
+    let NS := restrictChannel N VS hVS
+    let MT := restrictChannel M VT hVT
     additivityGap N M ≤ additivityGap NS MT ∧
     0 < additivityGap NS MT ∧
     0 < minOutNat NS ∧ 0 < minOutNat MT := by
+  intro NS MT
+  have hNS : minOutNat N ≤ minOutNat NS := minOutNat_le_restrictChannel hr N VS hVS
+  have hMT : minOutNat M ≤ minOutNat MT := minOutNat_le_restrictChannel hr M VT hVT
+  have hTens_le : minOutNatTensor NS MT ≤ minOutNatTensor N M := by
+    have hBdd : BddBelow { x : ℝ | ∃ ρ : DensityMatrix (r * r),
+        x = natEntropy (tensorChannelApply NS MT ρ.mat) } := by
+      refine ⟨0, ?_⟩
+      rintro _ ⟨ρ, rfl⟩
+      exact natEntropy_nonneg_of_posSemidef_trace_one
+        (tensorChannelApply_posSemidef NS MT ρ.posSemidef) (by rw [tensorChannelApply_trace, ρ.trace_one])
+    rw [← hmin]
+    exact csInf_le hBdd ⟨ρ₀, rfl⟩
   have hge : additivityGap N M ≤ additivityGap NS MT := by
-    unfold additivityGap
-    linarith
+    unfold additivityGap; linarith
   have hpos : 0 < additivityGap NS MT := lt_of_lt_of_le hgap hge
-  have hmax := prop_support_minOut_ge_max hGR NS MT hcomm
+  have hmax := prop_support_minOut_ge_max hr (by norm_num) hr (by norm_num) hGR NS MT
   have hNS_pos : 0 < minOutNat NS := by
     by_contra h
-    have h0 : minOutNat NS = 0 := le_antisymm (not_lt.mp h) hnonneg_NS
+    have h0 : minOutNat NS = 0 := le_antisymm (not_lt.mp h) (minOutNat_nonneg NS)
     unfold additivityGap at hpos
     have : minOutNat MT ≤ minOutNatTensor NS MT := le_trans (le_max_right _ _) hmax
     linarith
   have hMT_pos : 0 < minOutNat MT := by
     by_contra h
-    have h0 : minOutNat MT = 0 := le_antisymm (not_lt.mp h) hnonneg_MT
+    have h0 : minOutNat MT = 0 := le_antisymm (not_lt.mp h) (minOutNat_nonneg MT)
     unfold additivityGap at hpos
     have : minOutNat NS ≤ minOutNatTensor NS MT := le_trans (le_max_left _ _) hmax
     linarith
@@ -192,6 +243,86 @@ theorem prop_support_choi_rank_ge_succ {r e : ℕ} (hr : 1 ≤ r)
       linear_combination hi
     have hdet := stinespringOutput_det_eq_zero_of_dep F₀ F₁ u μ (-1) (Or.inr (by norm_num)) hdep
     exact hNoPure u hu hdet
+
+/-- **Proposition 1(2b) directly for `QuantumChannel r 2`:**
+    Any qubit-output channel `N : M_r(ℂ) → M_2(ℂ)` (`r ≥ 1`) with `0 < minOutNat N`
+    (no pure output) has Kraus count `N.numKraus ≥ r + 1`. -/
+theorem prop_support_channel_numKraus_ge_succ {r : ℕ} (hr : 1 ≤ r)
+    (N : QuantumChannel r 2) (hpos : 0 < minOutNat N) :
+    r + 1 ≤ N.numKraus := by
+  let F₀ : Matrix (Fin N.numKraus) (Fin r) ℂ := Matrix.of fun a i => N.kraus a 0 i
+  let F₁ : Matrix (Fin N.numKraus) (Fin r) ℂ := Matrix.of fun a i => N.kraus a 1 i
+  refine prop_support_choi_rank_ge_succ hr F₀ F₁ fun u hu hdet => ?_
+  -- Normalize `u` to a unit vector `v`, then `N(|v⟩⟨v|)` has determinant 0, hence `bNat 1 = 0`!
+  have hnorm_pos : 0 < ∑ i : Fin r, ‖u i‖ ^ 2 := by
+    obtain ⟨i, hi⟩ : ∃ i, u i ≠ 0 := by
+      by_contra h; push Not at h; exact hu (funext h)
+    exact lt_of_lt_of_le (sq_pos_of_pos (norm_pos_iff.mpr hi))
+      (Finset.single_le_sum (fun j _ => sq_nonneg ‖u j‖) (Finset.mem_univ i))
+  let nu := Real.sqrt (∑ i : Fin r, ‖u i‖ ^ 2)
+  have hnu_pos : 0 < nu := Real.sqrt_pos.mpr hnorm_pos
+  let v : Fin r → ℂ := fun i => ((1 / nu : ℝ) : ℂ) * u i
+  have hv_unit : ∑ i : Fin r, ‖v i‖ ^ 2 = 1 := by
+    simp only [v, norm_mul, Complex.norm_real, Real.norm_of_nonneg (by positivity : (0 : ℝ) ≤ 1 / nu),
+      mul_pow, ← Finset.mul_sum]
+    have hsq : nu ^ 2 = ∑ i : Fin r, ‖u i‖ ^ 2 := Real.sq_sqrt hnorm_pos.le
+    have hne : nu ≠ 0 := hnu_pos.ne'
+    field_simp; nlinarith
+  let ρ : DensityMatrix r := pureState v hv_unit
+  let σ : DensityMatrix 2 := applyDensity N ρ
+  -- Show `σ.mat = ((1/nu^2) : ℂ) • (stinespringOutput F₀ F₁ u)` so `σ.mat.det = 0`!
+  have hmat : σ.mat = ((1 / nu ^ 2 : ℝ) : ℂ) • stinespringOutput F₀ F₁ u := by
+    ext p q
+    have hscale : ∀ (b : Fin 2) (a : Fin N.numKraus),
+        (∑ i : Fin r, N.kraus a b i * v i) = ((1 / nu : ℝ) : ℂ) * (∑ i : Fin r, N.kraus a b i * u i) := by
+      intro b a; rw [Finset.mul_sum]; refine Finset.sum_congr rfl fun i _ => by simp only [v]; ring
+    have hentry : σ.mat p q = ∑ a : Fin N.numKraus,
+        (∑ i : Fin r, N.kraus a p i * v i) * star (∑ j : Fin r, N.kraus a q j * v j) := by
+      simp only [σ, applyDensity, QuantumChannel.applyMat, ρ, pureState, Matrix.sum_apply,
+        Matrix.mul_apply, Matrix.conjTranspose_apply, Matrix.of_apply, star_sum, star_mul',
+        Finset.sum_mul, Finset.mul_sum]
+      refine Finset.sum_congr rfl fun a _ => ?_
+      refine Finset.sum_congr rfl fun i _ => Finset.sum_congr rfl fun j _ => by ring
+    rw [hentry]
+    have hmul : ∀ p q : Fin 2,
+        (∑ a : Fin N.numKraus, (∑ i : Fin r, N.kraus a p i * v i) * star (∑ j : Fin r, N.kraus a q j * v j)) =
+        ((1 / nu ^ 2 : ℝ) : ℂ) * (∑ a : Fin N.numKraus,
+          star (∑ j : Fin r, N.kraus a q j * u j) * (∑ i : Fin r, N.kraus a p i * u i)) := by
+      intro p q
+      rw [Finset.mul_sum]
+      refine Finset.sum_congr rfl fun a _ => ?_
+      rw [hscale p a, hscale q a, star_mul', Complex.star_def, Complex.conj_ofReal]
+      push_cast; ring
+    rw [hmul p q]
+    fin_cases p <;> fin_cases q <;>
+      simp [Matrix.smul_apply, stinespringOutput, dotProduct, Matrix.mulVec, F₀, F₁]
+  have hdetσ : σ.mat.det = 0 := by
+    rw [hmat, Matrix.det_smul, hdet, mul_zero]
+  -- `σ.mat = qubitFromBloch (blochVec σ.mat)` has `det = (1 - normSq3 (blochVec σ.mat))/4 = 0`, so `norm3 = 1`!
+  have hdet_bloch : σ.mat.det = ((1 - normSq3 (blochVec σ.mat)) / 4 : ℝ) := by
+    conv_lhs => rw [densityMatrix_eq_qubitFromBloch σ]
+    unfold qubitFromBloch normSq3 dot3
+    simp [Matrix.det_fin_two, Fin.sum_univ_three]
+    ring_nf; simp [Complex.I_sq]; ring
+  rw [hdet_bloch] at hdetσ
+  have hnsq1 : normSq3 (blochVec σ.mat) = 1 := by
+    have hre := congr_arg Complex.re hdetσ
+    simp only [Complex.ofReal_re, Complex.zero_re] at hre
+    linarith
+  have hent0 : natEntropy (N.applyMat ρ.mat) = 0 := by
+    have h1 := natEntropy_qubit_density σ
+    simp only [σ, applyDensity] at h1
+    rw [h1]
+    have hn1 : norm3 (blochVec (N.applyMat ρ.mat)) = 1 := by
+      unfold norm3; rw [show blochVec (N.applyMat ρ.mat) = blochVec σ.mat from rfl, hnsq1, Real.sqrt_one]
+    rw [hn1]; unfold bNat hNat; norm_num
+  have hBdd : BddBelow { x : ℝ | ∃ τ : DensityMatrix r, x = natEntropy (N.applyMat τ.mat) } := by
+    refine ⟨0, ?_⟩
+    rintro _ ⟨τ, rfl⟩
+    exact natEntropy_nonneg_of_posSemidef_trace_one
+      (applyMat_posSemidef N τ.posSemidef) (by rw [applyMat_trace, τ.trace_one])
+  have hinf : minOutNat N ≤ natEntropy (N.applyMat ρ.mat) := csInf_le hBdd ⟨ρ, rfl⟩
+  linarith
 
 /-! ### Lemma 1: Rescaled Block-Positivity and Directional Pauli Covariance -/
 
@@ -581,6 +712,290 @@ theorem lem_steering_directional_covariance {R S : ℝ} (hR : 0 < R) (hS : 0 < S
       matTVec3 (fun i j => T i j - a i * b j) m := by
     ext j; unfold matVec3 matTVec3; refine Finset.sum_congr rfl fun i _ => by ring
   rwa [hmat] at h2'
+
+/-- Helper: if `N : QuantumChannel d 2` has `maxBlochRadius N = R`, then for any unit vector
+    `m ∈ S²`, `(R • 1 + ∑ m_i A_i).PosSemidef`. -/
+theorem dirAdjPauli_add_radius_posSemidef {d : ℕ} (N : QuantumChannel d 2)
+    (m : Fin 3 → ℝ) (hm : normSq3 m = 1) :
+    ((maxBlochRadius N : ℂ) • (1 : Matrix (Fin d) (Fin d) ℂ) +
+      ∑ i : Fin 3, (m i : ℂ) • adjPauli N i).PosSemidef := by
+  have hH_adj : ∀ i : Fin 3, (adjPauli N i).IsHermitian := by
+    intro i
+    unfold adjPauli QubitOutputEntanglementBreaking.adjPauli
+    rw [Matrix.IsHermitian, Matrix.conjTranspose_sum]
+    refine Finset.sum_congr rfl fun a _ => ?_
+    simp only [Matrix.conjTranspose_mul, Matrix.conjTranspose_conjTranspose, (pauli_isHermitian i).eq,
+      Matrix.mul_assoc]
+  have hH : ((maxBlochRadius N : ℂ) • (1 : Matrix (Fin d) (Fin d) ℂ) +
+      ∑ i : Fin 3, (m i : ℂ) • adjPauli N i).IsHermitian := by
+    rw [Matrix.IsHermitian, Matrix.conjTranspose_add, Matrix.conjTranspose_smul,
+      Matrix.conjTranspose_one, Matrix.conjTranspose_sum]
+    congr 1
+    refine Finset.sum_congr rfl fun i _ => by
+      rw [Matrix.conjTranspose_smul, (hH_adj i).eq]; simp
+  rw [Matrix.posSemidef_iff_dotProduct_mulVec]
+  refine ⟨hH, fun x => ?_⟩
+  by_cases hx0 : ∑ k : Fin d, ‖x k‖ ^ 2 = 0
+  · have hx : x = 0 := by
+      ext k
+      have hle := Finset.single_le_sum (fun j _ => sq_nonneg ‖x j‖) (Finset.mem_univ k)
+      exact norm_eq_zero.mp (sq_eq_zero_iff.mp (le_antisymm (le_trans hle (le_of_eq hx0)) (sq_nonneg _)))
+    subst hx; simp
+  · have hpos : 0 < ∑ k : Fin d, ‖x k‖ ^ 2 :=
+      lt_of_le_of_ne (Finset.sum_nonneg fun _ _ => sq_nonneg _) (Ne.symm hx0)
+    let nx := Real.sqrt (∑ k : Fin d, ‖x k‖ ^ 2)
+    have hnx : 0 < nx := Real.sqrt_pos.mpr hpos
+    let v : Fin d → ℂ := fun k => ((1 / nx : ℝ) : ℂ) * x k
+    have hv_unit : ∑ k : Fin d, ‖v k‖ ^ 2 = 1 := by
+      simp only [v, norm_mul, Complex.norm_real, Real.norm_of_nonneg (by positivity : (0 : ℝ) ≤ 1 / nx),
+        mul_pow, ← Finset.mul_sum]
+      have hsq : nx ^ 2 = ∑ k : Fin d, ‖x k‖ ^ 2 := Real.sq_sqrt hpos.le
+      have hne : nx ≠ 0 := hnx.ne'
+      field_simp; nlinarith
+    let ρ : DensityMatrix d := pureState v hv_unit
+    have hscale : x = (nx : ℂ) • v := by
+      ext k; simp only [Pi.smul_apply, smul_eq_mul, v]
+      have hne : (nx : ℂ) ≠ 0 := by exact_mod_cast hnx.ne'
+      push_cast; field_simp
+    have hquad_v : (star v ⬝ᵥ (((maxBlochRadius N : ℂ) • (1 : Matrix (Fin d) (Fin d) ℂ) +
+        ∑ i : Fin 3, (m i : ℂ) • adjPauli N i) *ᵥ v)).re =
+        maxBlochRadius N + dot3 m (blochVec (N.applyMat ρ.mat)) := by
+      have h1 : (star v ⬝ᵥ ((1 : Matrix (Fin d) (Fin d) ℂ) *ᵥ v)).re = 1 := by
+        rw [Matrix.one_mulVec]
+        simp only [dotProduct, Pi.star_apply, Complex.re_sum]
+        have : ∑ k : Fin d, (star (v k) * v k).re = ∑ k : Fin d, ‖v k‖ ^ 2 :=
+          Finset.sum_congr rfl fun k _ => by
+            rw [Complex.star_def, mul_comm, Complex.mul_conj, Complex.ofReal_re, Complex.normSq_eq_norm_sq]
+        rw [this, hv_unit]
+      have hA : ∀ i : Fin 3, (star v ⬝ᵥ (adjPauli N i *ᵥ v)).re = blochVec (N.applyMat ρ.mat) i := by
+        intro i
+        unfold blochVec
+        rw [QubitOutputEntanglementBreaking.trace_applyMat_mul_pauli]
+        congr 1
+        simp only [ρ, pureState, Matrix.trace, Matrix.diag, Matrix.mul_apply, Matrix.of_apply,
+          dotProduct, Matrix.mulVec, Pi.star_apply, Finset.mul_sum, Finset.sum_mul]
+        rw [Finset.sum_comm]
+        refine Finset.sum_congr rfl fun a _ => Finset.sum_congr rfl fun b _ => by ring
+      simp only [Matrix.add_mulVec, Matrix.smul_mulVec, Matrix.sum_mulVec, dotProduct_add,
+        dotProduct_smul, dotProduct_sum, smul_eq_mul, Complex.add_re, Complex.mul_re,
+        Complex.re_sum, Complex.ofReal_re, Complex.ofReal_im, zero_mul, sub_zero, h1, mul_one, hA]
+      rfl
+    have hcs : |dot3 m (blochVec (N.applyMat ρ.mat))| ≤ norm3 (blochVec (N.applyMat ρ.mat)) := by
+      have h1 : (dot3 m (blochVec (N.applyMat ρ.mat))) ^ 2 ≤
+          normSq3 m * normSq3 (blochVec (N.applyMat ρ.mat)) := by
+        unfold normSq3 dot3
+        simp only [Fin.sum_univ_three]
+        nlinarith [sq_nonneg (m 0 * blochVec (N.applyMat ρ.mat) 1 - m 1 * blochVec (N.applyMat ρ.mat) 0),
+          sq_nonneg (m 0 * blochVec (N.applyMat ρ.mat) 2 - m 2 * blochVec (N.applyMat ρ.mat) 0),
+          sq_nonneg (m 1 * blochVec (N.applyMat ρ.mat) 2 - m 2 * blochVec (N.applyMat ρ.mat) 1)]
+      rw [hm, one_mul, ← norm3_sq] at h1
+      exact abs_le_of_sq_le_sq h1 (norm3_nonneg _)
+    have hleR := norm3_blochVec_le_maxBlochRadius N ρ
+    have hre_v : 0 ≤ (star v ⬝ᵥ (((maxBlochRadius N : ℂ) • (1 : Matrix (Fin d) (Fin d) ℂ) +
+        ∑ i : Fin 3, (m i : ℂ) • adjPauli N i) *ᵥ v)).re := by
+      rw [hquad_v]; linarith [(abs_le.mp hcs).1]
+    have him_v := hermitian_quadForm_im_zero hH v
+    rw [hscale, star_smul, Matrix.mulVec_smul, smul_dotProduct, dotProduct_smul, smul_eq_mul,
+      smul_eq_mul, Complex.star_def, Complex.conj_ofReal]
+    have hv_eq : star v ⬝ᵥ (((maxBlochRadius N : ℂ) • (1 : Matrix (Fin d) (Fin d) ℂ) +
+        ∑ i : Fin 3, (m i : ℂ) • adjPauli N i) *ᵥ v) =
+        ((star v ⬝ᵥ (((maxBlochRadius N : ℂ) • (1 : Matrix (Fin d) (Fin d) ℂ) +
+          ∑ i : Fin 3, (m i : ℂ) • adjPauli N i) *ᵥ v)).re : ℂ) :=
+      Complex.ext rfl (by rw [Complex.ofReal_im]; exact him_v)
+    rw [hv_eq]
+    have hnn : (0 : ℝ) ≤ nx * (nx * (star v ⬝ᵥ (((maxBlochRadius N : ℂ) • (1 : Matrix (Fin d) (Fin d) ℂ) +
+        ∑ i : Fin 3, (m i : ℂ) • adjPauli N i) *ᵥ v)).re) := by positivity
+    exact_mod_cast hnn
+
+/-- **Lemma 1(1) (Rescaled two-qubit channel output is block-positive):**
+    For any qubit-output channels `N : M_{d₁} → M_2` and `M : M_{e₁} → M_2` with
+    `R = maxBlochRadius N > 0`, `S = maxBlochRadius M > 0`, and any bipartite input
+    `ρ : DensityMatrix (d₁ * e₁)`, the rescaled two-qubit output
+    `rescaledTwoQubit R S a b T` is block-positive. -/
+theorem lem_steering_rescaled_blockPositive {d₁ e₁ : ℕ}
+    (N : QuantumChannel d₁ 2) (M : QuantumChannel e₁ 2)
+    (hR : 0 < maxBlochRadius N) (hS : 0 < maxBlochRadius M)
+    (ρ : DensityMatrix (d₁ * e₁)) :
+    let τ := tensorChannelApply N M ρ.mat
+    let a : Fin 3 → ℝ := fun i => (τ * kronMat (pauli i) (1 : Matrix (Fin 2) (Fin 2) ℂ)).trace.re
+    let b : Fin 3 → ℝ := fun j => (τ * kronMat (1 : Matrix (Fin 2) (Fin 2) ℂ) (pauli j)).trace.re
+    let T : Fin 3 → Fin 3 → ℝ := fun i j => (τ * kronMat (pauli i) (pauli j)).trace.re
+    IsBlockPositive (rescaledTwoQubit (maxBlochRadius N) (maxBlochRadius M) a b T) := by
+  intro τ a b T
+  set R := maxBlochRadius N
+  set S := maxBlochRadius M
+  -- Use `lem_steering_blockPositive_iff_ellipsoid`? Even simpler: prove `IsBlockPositive` directly
+  -- by showing `∀ m, n ∈ S², 0 ≤ R*S + S (a·m) + R (b·n) + ∑ T_{ij} m_i n_j = Re Tr(ρ (P_m ⊗ Q_n))`!
+  have htr_eq : ∀ (m n : Fin 3 → ℝ),
+      let Pm : Matrix (Fin d₁) (Fin d₁) ℂ := (R : ℂ) • 1 + ∑ i : Fin 3, (m i : ℂ) • adjPauli N i
+      let Qn : Matrix (Fin e₁) (Fin e₁) ℂ := (S : ℂ) • 1 + ∑ j : Fin 3, (n j : ℂ) • adjPauli M j
+      (ρ.mat * kronMat Pm Qn).trace.re =
+        R * S + S * dot3 a m + R * dot3 b n + ∑ i : Fin 3, ∑ j : Fin 3, T i j * m i * n j := by
+    intro m n Pm Qn
+    -- For any `X : M_2`, `Y : M_2`, `Tr(τ (X ⊗ Y)) = Tr(ρ (N†(X) ⊗ M†(Y)))`
+    have hadj_tensor : ∀ (X Y : Matrix (Fin 2) (Fin 2) ℂ),
+        (τ * kronMat X Y).trace =
+        (ρ.mat * kronMat
+          (∑ u : Fin N.numKraus, (N.kraus u)ᴴ * X * N.kraus u)
+          (∑ v : Fin M.numKraus, (M.kraus v)ᴴ * Y * M.kraus v)).trace := by
+      intro X Y
+      unfold τ tensorChannelApply
+      simp only [Matrix.sum_mul, Matrix.trace_sum]
+      have hterm : ∀ u v, (kronMat (N.kraus u) (M.kraus v) * ρ.mat *
+          (kronMat (N.kraus u) (M.kraus v))ᴴ * kronMat X Y).trace =
+          (ρ.mat * kronMat ((N.kraus u)ᴴ * X * N.kraus u) ((M.kraus v)ᴴ * Y * M.kraus v)).trace := by
+        intro u v
+        calc (kronMat (N.kraus u) (M.kraus v) * ρ.mat *
+              (kronMat (N.kraus u) (M.kraus v))ᴴ * kronMat X Y).trace
+            = (kronMat (N.kraus u) (M.kraus v) * (ρ.mat *
+              ((kronMat (N.kraus u) (M.kraus v))ᴴ * kronMat X Y))).trace := by
+                simp only [Matrix.mul_assoc]
+          _ = (ρ.mat * ((kronMat (N.kraus u) (M.kraus v))ᴴ * kronMat X Y) *
+              kronMat (N.kraus u) (M.kraus v)).trace := Matrix.trace_mul_comm _ _
+          _ = (ρ.mat * ((kronMat (N.kraus u) (M.kraus v))ᴴ * kronMat X Y *
+              kronMat (N.kraus u) (M.kraus v))).trace := by simp only [Matrix.mul_assoc]
+          _ = (ρ.mat * kronMat ((N.kraus u)ᴴ * X * N.kraus u) ((M.kraus v)ᴴ * Y * M.kraus v)).trace := by
+                rw [kronMat_conjTranspose, kronMat_mul, kronMat_mul]
+      simp_rw [hterm, ← Matrix.trace_sum, ← Matrix.mul_sum]
+      congr 2
+      ext p q
+      simp only [Matrix.sum_apply, kronMat, Matrix.of_apply, Finset.sum_mul, Finset.mul_sum]
+      exact Finset.sum_comm
+    have h11 : (τ * kronMat (1 : Matrix (Fin 2) (Fin 2) ℂ) (1 : Matrix (Fin 2) (Fin 2) ℂ)).trace = 1 := by
+      rw [kronMat_one, Matrix.mul_one, tensorChannelApply_trace, ρ.trace_one]
+    have hPm : Pm = ∑ u : Fin N.numKraus, (N.kraus u)ᴴ * ((R : ℂ) • 1 + ∑ i : Fin 3, (m i : ℂ) • pauli i) * N.kraus u := by
+      simp only [Pm, adjPauli, QubitOutputEntanglementBreaking.adjPauli, Matrix.mul_add, Matrix.add_mul,
+        Matrix.mul_smul, Matrix.smul_mul, Matrix.mul_sum, Matrix.sum_mul, Finset.sum_add_distrib,
+        Matrix.mul_one, ← Finset.smul_sum, N.tracePreserving]
+      congr 1
+      rw [Finset.sum_comm]
+      refine Finset.sum_congr rfl fun i _ => ?_
+      rw [Finset.smul_sum]
+    have hQn : Qn = ∑ v : Fin M.numKraus, (M.kraus v)ᴴ * ((S : ℂ) • 1 + ∑ j : Fin 3, (n j : ℂ) • pauli j) * M.kraus v := by
+      simp only [Qn, adjPauli, QubitOutputEntanglementBreaking.adjPauli, Matrix.mul_add, Matrix.add_mul,
+        Matrix.mul_smul, Matrix.smul_mul, Matrix.mul_sum, Matrix.sum_mul, Finset.sum_add_distrib,
+        Matrix.mul_one, ← Finset.smul_sum, M.tracePreserving]
+      congr 1
+      rw [Finset.sum_comm]
+      refine Finset.sum_congr rfl fun j _ => ?_
+      rw [Finset.smul_sum]
+    rw [hPm, hQn, ← hadj_tensor]
+    -- Expand `kronMat (R•1 + ∑ m_i σ_i) (S•1 + ∑ n_j σ_j)` linearly!
+    have hkron_exp : kronMat ((R : ℂ) • (1 : Matrix (Fin 2) (Fin 2) ℂ) + ∑ i : Fin 3, (m i : ℂ) • pauli i)
+        ((S : ℂ) • (1 : Matrix (Fin 2) (Fin 2) ℂ) + ∑ j : Fin 3, (n j : ℂ) • pauli j) =
+        ((R * S : ℝ) : ℂ) • kronMat (1 : Matrix (Fin 2) (Fin 2) ℂ) (1 : Matrix (Fin 2) (Fin 2) ℂ) +
+        ∑ i : Fin 3, ((S * m i : ℝ) : ℂ) • kronMat (pauli i) (1 : Matrix (Fin 2) (Fin 2) ℂ) +
+        ∑ j : Fin 3, ((R * n j : ℝ) : ℂ) • kronMat (1 : Matrix (Fin 2) (Fin 2) ℂ) (pauli j) +
+        ∑ i : Fin 3, ∑ j : Fin 3, ((m i * n j : ℝ) : ℂ) • kronMat (pauli i) (pauli j) := by
+      ext p q
+      simp only [kronMat, Matrix.of_apply, Matrix.add_apply, Matrix.sum_apply, Matrix.smul_apply,
+        smul_eq_mul, Fin.sum_univ_three]
+      push_cast; ring
+    rw [hkron_exp, Matrix.mul_add, Matrix.mul_add, Matrix.mul_add, Matrix.trace_add, Matrix.trace_add,
+      Matrix.trace_add, Matrix.mul_smul, Matrix.trace_smul, h11, smul_eq_mul, mul_one]
+    simp only [Matrix.mul_sum, Matrix.trace_sum, Matrix.mul_smul, Matrix.trace_smul, smul_eq_mul,
+      Complex.add_re, Complex.re_sum, Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im,
+      zero_mul, sub_zero]
+    unfold dot3 a b T
+    simp only [Fin.sum_univ_three]
+    ring
+  -- Show `0 ≤ (ρ.mat * kronMat Pm Qn).trace.re` for PSD `ρ.mat`, `Pm`, `Qn`
+  have htr_nonneg : ∀ (m n : Fin 3 → ℝ), normSq3 m = 1 → normSq3 n = 1 →
+      0 ≤ R * S + S * dot3 a m + R * dot3 b n + ∑ i : Fin 3, ∑ j : Fin 3, T i j * m i * n j := by
+    intro m n hm hn
+    rw [← htr_eq m n]
+    have hP := dirAdjPauli_add_radius_posSemidef N m hm
+    have hQ := dirAdjPauli_add_radius_posSemidef M n hn
+    have hPQ := kronMat_posSemidef hP hQ
+    -- `Tr(ρ * A) ≥ 0` for PSD `ρ, A`: use spectral decomposition of `ρ`
+    have hρH := ρ.posSemidef.isHermitian
+    have hdiag := hρH.spectral_theorem
+    -- `Tr(ρ * A) = ∑_k λ_k ⟨u_k | A | u_k⟩ ≥ 0`
+    let U : Matrix (Fin (d₁ * e₁)) (Fin (d₁ * e₁)) ℂ := hρH.eigenvectorUnitary
+    have hspec : ρ.mat = U * Matrix.diagonal (fun k => (hρH.eigenvalues k : ℂ)) * Uᴴ := by
+      have h1 : ρ.mat = U * Matrix.diagonal (Complex.ofReal ∘ hρH.eigenvalues) * star U := by
+        simpa [U, Unitary.conjStarAlgAut_apply] using hdiag
+      simpa [Matrix.star_eq_conjTranspose, Function.comp_def] using h1
+    set A := kronMat ((R : ℂ) • (1 : Matrix (Fin d₁) (Fin d₁) ℂ) + ∑ i : Fin 3, (m i : ℂ) • adjPauli N i)
+      ((S : ℂ) • (1 : Matrix (Fin e₁) (Fin e₁) ℂ) + ∑ j : Fin 3, (n j : ℂ) • adjPauli M j)
+    have htr_rew : (ρ.mat * A).trace =
+        (Matrix.diagonal (fun k : Fin (d₁ * e₁) => (hρH.eigenvalues k : ℂ)) * (Uᴴ * A * U)).trace := by
+      calc (ρ.mat * A).trace
+          = (U * (Matrix.diagonal (fun k => (hρH.eigenvalues k : ℂ)) * Uᴴ * A)).trace := by
+              conv_lhs => rw [hspec]
+              simp only [Matrix.mul_assoc]
+        _ = (Matrix.diagonal (fun k => (hρH.eigenvalues k : ℂ)) * Uᴴ * A * U).trace :=
+              Matrix.trace_mul_comm _ _
+        _ = (Matrix.diagonal (fun k => (hρH.eigenvalues k : ℂ)) * (Uᴴ * A * U)).trace := by
+              simp only [Matrix.mul_assoc]
+    rw [htr_rew]
+    have hdiag_tr : (Matrix.diagonal (fun k : Fin (d₁ * e₁) => (hρH.eigenvalues k : ℂ)) *
+        (Uᴴ * A * U)).trace =
+        ∑ k : Fin (d₁ * e₁), (hρH.eigenvalues k : ℂ) * (Uᴴ * A * U) k k := by
+      simp [Matrix.trace, Matrix.diag, Matrix.mul_apply, Matrix.diagonal]
+    have hUHU : (Uᴴ * A * U).PosSemidef := by
+      simpa [Matrix.conjTranspose_conjTranspose] using hPQ.mul_mul_conjTranspose_same Uᴴ
+    rw [hdiag_tr, Complex.re_sum]
+    refine Finset.sum_nonneg fun k _ => ?_
+    simp only [Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im, zero_mul, sub_zero]
+    have hlam := ρ.posSemidef.eigenvalues_nonneg k
+    have hdiag_nn : 0 ≤ ((Uᴴ * A * U) k k).re := by
+      have hvec := (Matrix.posSemidef_iff_dotProduct_mulVec.mp hUHU).2 (Pi.single k 1)
+      have heq : (star (Pi.single k (1 : ℂ)) ⬝ᵥ ((Uᴴ * A * U) *ᵥ Pi.single k 1)) = (Uᴴ * A * U) k k := by
+        simp [dotProduct, Matrix.mulVec, Pi.single_apply]
+      rw [heq] at hvec
+      exact (Complex.le_def.mp hvec).1
+    exact mul_nonneg hlam hdiag_nn
+  -- Convert via `lem_steering_blockPositive_iff_ellipsoid`!
+  rw [lem_steering_blockPositive_iff_ellipsoid hR hS a b T]
+  -- Both ellipsoid bounds follow from `htr_nonneg` by Cauchy-Schwarz / choosing `m = -v/‖v‖`!
+  have hRS : 0 < R * S := mul_pos hR hS
+  have hball : ∀ (v : Fin 3 → ℝ) (c : ℝ),
+      (∀ m : Fin 3 → ℝ, normSq3 m = 1 → 0 ≤ c + dot3 v m) → norm3 v ≤ c := by
+    intro v c h
+    by_cases hv : normSq3 v = 0
+    · have hv0 : v = 0 := by
+        ext i
+        have hle := Finset.single_le_sum (f := fun j => v j * v j) (fun j _ => mul_self_nonneg (v j))
+          (Finset.mem_univ i)
+        exact mul_self_eq_zero.mp (le_antisymm (le_trans hle (le_of_eq hv)) (mul_self_nonneg _))
+      have h0 := h ![1, 0, 0] (by simp [normSq3, dot3, Fin.sum_univ_three])
+      rw [hv0] at h0 ⊢; simpa [norm3, normSq3, dot3] using h0
+    · have hvpos : 0 < normSq3 v := lt_of_le_of_ne (normSq3_nonneg v) (Ne.symm hv)
+      let nv := norm3 v
+      have hnv : 0 < nv := Real.sqrt_pos.mpr hvpos
+      let m : Fin 3 → ℝ := fun i => -(v i / nv)
+      have hm : normSq3 m = 1 := by
+        unfold normSq3 dot3 m; simp only [neg_mul_neg]
+        have : ∑ i : Fin 3, v i / nv * (v i / nv) = (∑ i : Fin 3, v i * v i) / nv ^ 2 := by
+          rw [Finset.sum_div]; refine Finset.sum_congr rfl fun i _ => by ring
+        rw [this, show ∑ i : Fin 3, v i * v i = normSq3 v from rfl, norm3_sq]
+        exact div_self hvpos.ne'
+      have hdot : dot3 v m = -nv := by
+        unfold dot3 m
+        have hne : nv ≠ 0 := hnv.ne'
+        have hsq : ∑ i : Fin 3, v i * v i = nv ^ 2 := (norm3_sq v).symm
+        have h1 : ∑ i : Fin 3, v i * -(v i / nv) = -(∑ i : Fin 3, v i * v i) / nv := by
+          simp only [Fin.sum_univ_three]; field_simp; ring
+        rw [h1, hsq]; field_simp
+      linarith [h m hm]
+  constructor
+  · intro n hn
+    apply hball
+    intro m hm
+    have h := htr_nonneg m n hm hn
+    have hrew : R * (S + dot3 b n) + dot3 (fun i => S * a i + matVec3 T n i) m =
+        R * S + S * dot3 a m + R * dot3 b n + ∑ i : Fin 3, ∑ j : Fin 3, T i j * m i * n j := by
+      unfold dot3 matVec3; simp only [Fin.sum_univ_three]; ring
+    linarith
+  · intro m hm
+    apply hball
+    intro n hn
+    have h := htr_nonneg m n hm hn
+    have hrew : S * (R + dot3 a m) + dot3 (fun j => R * b j + matTVec3 T m j) n =
+        R * S + S * dot3 a m + R * dot3 b n + ∑ i : Fin 3, ∑ j : Fin 3, T i j * m i * n j := by
+      unfold dot3 matTVec3; simp only [Fin.sum_univ_three]; ring
+    linarith
 
 end
 end InfoTheory.PaperProofs.ClassicalCapacityAdditivityBounds
